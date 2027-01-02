@@ -68,6 +68,28 @@
             cursor: grabbing;
             transform: scale(1.15);
         }
+        /* Label jarak peta satelit berotasi mengikuti arah garis & responsif zoom */
+        .edge-rot-label {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            color: #ffffff;
+            font-weight: 600;
+            padding: 1px 5px;
+            border-radius: 9999px;
+            white-space: nowrap;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+            pointer-events: none;
+            transform-origin: center center;
+        }
+        .map-center-pin {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -100%);
+            z-index: 400;
+            pointer-events: none;
+            filter: drop-shadow(0 3px 4px rgba(0,0,0,0.45));
+        }
         .canvas-fullscreen-fallback {
             position: fixed !important;
             inset: 0 !important;
@@ -124,6 +146,12 @@
                     class="text-xs sm:text-sm font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 w-36 sm:w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500">
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
+                <button id="btn-undo" onclick="performUndo()" disabled class="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 px-2 py-1.5 rounded-lg border border-slate-200 transition" title="Undo (Ctrl+Z)">
+                    ↶ Undo
+                </button>
+                <button id="btn-redo" onclick="performRedo()" disabled class="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 px-2 py-1.5 rounded-lg border border-slate-200 transition" title="Redo (Ctrl+Y)">
+                    ↷ Redo
+                </button>
                 <button onclick="newProject()" class="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-200 transition">
                     + Baru
                 </button>
@@ -222,13 +250,13 @@
                             </div>
                             <!-- Tombol Contoh Cepat untuk 3 Metode Pengunci -->
                             <div class="flex flex-wrap gap-1.5">
-                                <button onclick="loadSampleMethod('diag')" class="text-[10px] font-medium bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 text-slate-600 px-2 py-1 rounded-md border border-slate-200 transition">
+                                <button id="btn-sample-diag" onclick="loadSampleMethod('diag')" class="text-[10px] font-medium bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 text-slate-600 px-2 py-1 rounded-md border border-slate-200 transition">
                                     Contoh: Diagonal Titik
                                 </button>
-                                <button onclick="loadSampleMethod('tie')" class="text-[10px] font-medium bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 text-slate-600 px-2 py-1 rounded-md border border-slate-200 transition">
+                                <button id="btn-sample-tie" onclick="loadSampleMethod('tie')" class="text-[10px] font-medium bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 text-slate-600 px-2 py-1 rounded-md border border-slate-200 transition">
                                     Contoh: Garis Bantu Sudut
                                 </button>
-                                <button onclick="loadSampleMethod('offset')" class="text-[10px] font-medium bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 text-slate-600 px-2 py-1 rounded-md border border-slate-200 transition">
+                                <button id="btn-sample-offset" onclick="loadSampleMethod('offset')" class="text-[10px] font-medium bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 text-slate-600 px-2 py-1 rounded-md border border-slate-200 transition">
                                     Contoh: Perpanjangan Sisi
                                 </button>
                             </div>
@@ -329,17 +357,50 @@
                             🗺 Tampilkan Semua
                         </button>
                         <button onclick="undoMapPoint()" class="text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-lg transition">
-                            ↩ Hapus Titik
+                            ↩ Hapus Terakhir
                         </button>
                         <button onclick="clearMap()" class="text-xs font-medium bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 px-3 py-1.5 rounded-lg transition">
                             🗑 Reset
                         </button>
                     </div>
                 </div>
-                <div id="map"></div>
+                <!-- Pilihan Mode Input Titik di Peta Satelit -->
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                    <div class="flex items-center gap-1.5 text-xs">
+                        <span class="font-semibold text-slate-600 mr-1">Mode Titik:</span>
+                        <button id="btn-map-mode-click" onclick="setMapInputMode('click')" class="px-2.5 py-1 rounded-lg font-semibold bg-emerald-600 text-white border border-emerald-700 transition">
+                            Klik Langsung
+                        </button>
+                        <button id="btn-map-mode-pin" onclick="setMapInputMode('pin')" class="px-2.5 py-1 rounded-lg font-semibold bg-white text-slate-600 border border-slate-300 hover:bg-slate-100 transition">
+                            Pin Tengah + Pilih
+                        </button>
+                    </div>
+                    <button id="btn-pick-center-coord" onclick="pickCenterMapCoord()" class="hidden text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg shadow-sm transition">
+                        + Pilih Koordinat Ini
+                    </button>
+                </div>
+                <div class="relative">
+                    <div id="map"></div>
+                    <!-- Crosshair / Pin Penanda Tengah (aktif saat mode 'pin') -->
+                    <div id="map-center-pin" class="map-center-pin hidden">
+                        <svg class="w-9 h-9 text-rose-600" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/>
+                        </svg>
+                    </div>
+                </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200">
                     <span>Jumlah Patok: <strong id="map-point-count" class="text-slate-800">0</strong></span>
                     <span>Total Keliling: <strong id="map-perimeter" class="text-emerald-700">0.00 m</strong></span>
+                </div>
+                <!-- Daftar Koordinat Titik Peta (Bisa Hapus / Revisi per Titik) -->
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-bold text-slate-700">Daftar Koordinat Patok (A, B, C, ...)</h4>
+                        <span class="text-[10px] text-slate-400">Hapus 1 titik otomatis menyambungkan tetangganya</span>
+                    </div>
+                    <div id="map-coords-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-1 text-xs">
+                        <p class="text-[11px] text-slate-400 col-span-2 text-center py-2">Belum ada patok di peta.</p>
+                    </div>
                 </div>
                 <!-- Kontrol Rotasi Langsung di Dalam Peta Satelit -->
                 <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
@@ -448,7 +509,10 @@
                             <button id="btn-lock-split" onclick="toggleLockSplit()" class="text-[11px] font-semibold bg-slate-100 hover:bg-amber-50 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-full transition">
                                 🔓 Kunci Pecahan
                             </button>
-                            <span id="split-total-badge" class="text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full">
+                            <button onclick="openPlaceOnMapModal('pecah')" class="text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-full transition">
+                                📍 Tempel ke Peta
+                            </button>
+                            <span id="split-total-badge" class="text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full">
                                 Total: 0.00 m²
                             </span>
                         </div>
@@ -471,95 +535,102 @@
                         </div>
                     </div>
                     <canvas id="splitCanvas"></canvas>
-                    <div id="split-results-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1"></div>
+                    <div id="split-results-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
                 </div>
             </div>
         </section>
     </main>
 
-    <!-- Modal Buka Project -->
-    <div id="project-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-5 space-y-4">
+    <!-- Popover Inline Edit Panjang Garis -->
+    <div id="inline-len-popover" class="hidden fixed z-50 bg-white border border-slate-300 shadow-xl rounded-xl p-2 flex items-center gap-1.5">
+        <span id="inline-len-label" class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">Panjang</span>
+        <input id="inline-len-input" type="number" step="0.01" min="0.01" class="w-20 px-2 py-1 text-xs font-bold border border-emerald-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        <button onclick="applyInlineLengthEdit()" class="text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg">OK</button>
+        <button onclick="closeInlineLengthEdit()" class="text-slate-400 hover:text-rose-500 font-bold text-sm px-1">&times;</button>
+    </div>
+
+    <!-- Modal Tempel ke Peta -->
+    <div id="place-map-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
             <div class="flex items-center justify-between">
-                <h3 class="font-bold text-slate-800">Daftar Project Tersimpan</h3>
-                <button onclick="closeProjectModal()" class="text-slate-400 hover:text-slate-700 font-bold text-xl leading-none">&times;</button>
+                <h3 class="font-bold text-slate-800">Tempel ke Peta Satelit</h3>
+                <button onclick="closePlaceOnMapModal()" class="text-slate-400 hover:text-slate-600 font-bold text-xl leading-none">&times;</button>
             </div>
-            <div id="saved-projects-list" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
-            <p class="text-[11px] text-slate-400">Tip: Gunakan tombol <strong>Sheet (.csv)</strong> untuk arsip di Google Sheets / Excel.</p>
+            <div class="space-y-2.5 text-xs">
+                <div>
+                    <label class="text-slate-500 block mb-0.5">Latitude (Titik A)</label>
+                    <input id="place-lat" type="number" step="0.000001" value="-7.850000" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="text-slate-500 block mb-0.5">Longitude (Titik A)</label>
+                    <input id="place-lng" type="number" step="0.000001" value="112.010000" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </div>
+                <button onclick="fillMyLocationForPlace()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 rounded-lg border border-slate-200 transition">
+                    📍 Gunakan Lokasi Saya Saat Ini
+                </button>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="closePlaceOnMapModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 rounded-xl text-xs">Batal</button>
+                <button onclick="applyPlaceOnMap()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded-xl text-xs">Tempel</button>
+            </div>
         </div>
     </div>
 
-    <!-- Modal Tempel Sketsa Manual ke Peta Satelit -->
-    <div id="place-map-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm p-5 space-y-4">
+    <!-- Modal Buka Project -->
+    <div id="project-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
             <div class="flex items-center justify-between">
-                <h3 class="font-bold text-slate-800">Tempel ke Peta Satelit</h3>
-                <button onclick="closePlaceOnMapModal()" class="text-slate-400 hover:text-slate-700 font-bold text-xl leading-none">&times;</button>
+                <h3 class="font-bold text-slate-800">Project Tersimpan (IndexedDB)</h3>
+                <button onclick="closeProjectModal()" class="text-slate-400 hover:text-slate-600 font-bold text-xl leading-none">&times;</button>
             </div>
-            <p class="text-xs text-slate-500">Masukkan koordinat titik patok <strong>A</strong> untuk menempatkan hasil ukur manual ke citra satelit.</p>
-            <div class="space-y-2.5 text-xs">
-                <div>
-                    <label class="text-slate-600 font-medium block mb-1">Latitude</label>
-                    <input id="place-lat" type="number" step="0.000001" value="-7.850000" class="w-full px-3 py-2 rounded-lg border border-slate-300">
-                </div>
-                <div>
-                    <label class="text-slate-600 font-medium block mb-1">Longitude</label>
-                    <input id="place-lng" type="number" step="0.000001" value="112.010000" class="w-full px-3 py-2 rounded-lg border border-slate-300">
-                </div>
-            </div>
-            <div class="flex gap-2 pt-1">
-                <button onclick="closePlaceOnMapModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs py-2 rounded-xl transition">Batal</button>
-                <button onclick="applyPlaceOnMap()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-2 rounded-xl transition">Tempel Sekarang</button>
-            </div>
+            <div id="saved-projects-list" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
         </div>
     </div>
 
     <!-- Modal Pengaturan Google Apps Script (GAS) -->
-    <div id="gas-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-5 space-y-4">
+    <div id="gas-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
             <div class="flex items-center justify-between">
                 <h3 class="font-bold text-slate-800">Sinkronisasi Google Sheets (GAS)</h3>
-                <button onclick="closeGasModal()" class="text-slate-400 hover:text-slate-700 font-bold text-xl leading-none">&times;</button>
+                <button onclick="closeGasModal()" class="text-slate-400 hover:text-slate-600 font-bold text-xl leading-none">&times;</button>
             </div>
-            <p class="text-xs text-slate-500">Masukkan URL Web App <strong>Google Apps Script</strong> Anda agar setiap klik <strong>💾 Simpan</strong> otomatis mengirim & menyinkronkan seluruh data project ke Google Sheets.</p>
             <div class="space-y-2 text-xs">
-                <label class="text-slate-600 font-medium block">URL Web App GAS</label>
-                <input id="gas-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <label class="text-slate-600 block font-medium">URL Web App Google Apps Script</label>
+                <input id="gas-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <button onclick="syncAllProjectsToGAS()" class="w-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold py-2 rounded-lg transition">
+                    ☁ Kirim Semua Project ke Sheet
+                </button>
             </div>
-            <div class="flex gap-2 pt-1">
-                <button onclick="saveGasUrl()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-2 rounded-xl transition">
-                    Simpan URL GAS
-                </button>
-                <button onclick="syncAllProjectsToGAS()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2 rounded-xl transition">
-                    🔄 Sinkron Sekarang
-                </button>
+            <div class="flex gap-2">
+                <button onclick="closeGasModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 rounded-xl text-xs">Batal</button>
+                <button onclick="saveGasUrl()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded-xl text-xs">Simpan URL</button>
             </div>
         </div>
     </div>
 
-    <!-- Footer -->
-    <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-400">
-        GeoUkur Pro &copy; 2027 — Perhitungan mandiri akurat; dokumen legal tetap memerlukan ukur resmi BPN.
-    </footer>
-
     <script>
+        // =========================================================================
+        // STATE UTAMA GEOUKUR PRO
+        // =========================================================================
+        let currentTab = 'manual';
+        let manualSubMode = 'tieline';
         let currentProjectName = 'Lahan Baru';
+        let currentAreaM2 = 0;
+        let showAuxGuides = true;
+        let isSketchLocked = false;
+        let lockedPts = null;
+        let lockedTieSegments = [];
+        let manualSeedPts = null;
+        let activeSampleMethod = null;
+        let sampleBackupState = null;
 
-        // Data Sub-Mode A: Sisi (m) yang urutannya bisa digeser
         let tieNodes = [
             { label: 'A', length: 12 },
             { label: 'B', length: 10 },
             { label: 'C', length: 12 },
             { label: 'D', length: 10 }
         ];
-
-        // Daftar pengunci / diagonal fleksibel:
-        // tipe: 'diag' (Antar Titik), 'tie' (Garis Bantu Sudut), 'offset' (Garis Bantu Offset)
-        let constraints = [
-            { type: 'diag', from: 0, to: 2, len: 15.62 }
-        ];
-
-        // Data Sub-Mode B: Koordinat (X, Y) Opsional
+        let constraints = [];
         let coords = [
             { label: 'A', x: 0, y: 0 },
             { label: 'B', x: 12, y: 0 },
@@ -567,52 +638,262 @@
             { label: 'D', x: 0, y: 10 }
         ];
 
-        // State UI & Peta
-        let currentTab = 'manual';
-        let manualSubMode = 'tieline';
-        let showAuxGuides = true;
-        let isSketchLocked = false;
-        let lockedPts = null;
-        let lockedTieSegments = [];
-        // =========================================================================
-        // STATE SUBMENU 3: PECAH BIDANG
-        // =========================================================================
-        let splitCustomPoints = []; // { id, label, edgeIdx, onLineIdx, dist }
-        let splitLines = []; // { id, fromKey, toKey, p1, p2, label, autoPart }
-        let splitHoverSnap = null; // { type: 'edge'|'line', idx, dist, x, y, label }
+        // State Kanvas Manual & Pecah Bidang
+        let sketchZoom = 1, splitZoom = 1;
+        let sketchPan = { x: 0, y: 0 }, splitPan = { x: 0, y: 0 };
+        let isPanningSketch = false, isPanningSplit = false;
+        let panStart = { x: 0, y: 0, origX: 0, origY: 0 };
+        let pinchState = { active: false, startDist: 0, startZoom: 1, which: 'sketch' };
+        let sketchTransform = null, splitTransform = null;
+        let sketchLabelHitboxes = [], splitLabelHitboxes = [];
+        let dragSketchIdx = -1, hoverSketchIdx = -1;
+        let dragSplitCustomIdx = -1, hoverSplitCustomIdx = -1;
+        let splitHoverSnap = null;
+        let activeInlineEdit = null;
+
+        // State Pecah Bidang
+        let splitCustomPoints = [];
+        let splitLines = [];
+        let splitFieldNames = {};
+        let splitFieldLabelOffsets = {};
+        let splitFieldLabelHitboxes = [];
+        let dragSplitFieldLabelIdx = -1;
+        let dragSplitFieldLabelStart = null;
         let isSplitLocked = false;
         let showSplitFieldNames = true;
-        let splitFieldNames = {}; // { 0: 'Bidang 1', ... }
-        let showAllSavedLayer = null;
-        let showingAllOnMap = false;
-        const GAS_URL_KEY = 'geoukur_pro_gas_url_v1';
-        // State untuk Drag & Drop Kanvas Manual & Pecah Bidang
-        let manualSeedPts = null; // Menyimpan posisi kasar patok sebagai seed untuk solver
-        let sketchTransform = null; // { toX, toY, fromX, fromY, pts }
-        let dragSketchIdx = -1;
-        let hoverSketchIdx = -1;
-        let splitTransform = null; // { toX, toY, fromX, fromY, poly }
-        let dragSplitCustomIdx = -1;
-        let hoverSplitCustomIdx = -1;
-        let sketchZoom = 1;
-        let splitZoom = 1;
-        let currentAreaM2 = 0;
+
+        // State Peta Satelit (Leaflet)
         let map = null;
         let mapPoints = [];
         let mapMarkers = [];
         let mapPolygon = null;
         let mapEdgeLines = [];
+        let mapEdgeLabels = [];
+        let mapSplitLinesLayer = null;
+        let mapInputMode = 'click';
         let currentMapRotation = 0;
-        let mapRotationAnchor = null;
         let mapBasePoints = null;
+        let mapRotationAnchor = null;
+        let showAllSavedLayer = null;
+        let showingAllOnMap = false;
+        let placeMapSource = 'manual';
+
+        const GAS_URL_KEY = 'geoukur_pro_gas_url_v1';
 
         function showToast(msg) {
             const toast = document.getElementById('toast');
             if (!toast) return;
             toast.textContent = msg;
             toast.classList.remove('opacity-0');
-            clearTimeout(window._toastTimer);
-            window._toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 2400);
+            toast.classList.add('opacity-100');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2600);
+        }
+
+        // === MANAJEMEN PROJECT (BARU, BUKA, INDEXEDDB, EKSPOR/IMPOR CSV SHEET) ===
+        const STORAGE_KEY = 'geoukur_pro_projects_v1';
+        const DB_NAME = 'geoukur_pro_db';
+        const DB_STORE = 'projects';
+        let savedProjectsCache = [];
+        let idbInstance = null;
+
+        // =========================================================================
+        // UNDO / REDO GLOBAL (MAKSIMAL 40 LANGKAH UNTUK SEMUA MODUL)
+        // =========================================================================
+        const MAX_UNDO = 40;
+        let undoStack = [];
+        let redoStack = [];
+        let lastSnapshotStr = '';
+        let snapshotTimer = null;
+        let isRestoringSnapshot = false;
+
+        function createAppSnapshot() {
+            return JSON.stringify({
+                tieNodes,
+                constraints,
+                coords,
+                manualSubMode,
+                isSketchLocked,
+                lockedPts,
+                lockedTieSegments,
+                manualSeedPts,
+                mapPoints: mapPoints.map(pt => ({ lat: pt.lat, lng: pt.lng })),
+                currentMapRotation,
+                splitCustomPoints,
+                splitLines,
+                splitFieldNames,
+                isSplitLocked,
+                showSplitFieldNames
+            });
+        }
+
+        function updateUndoRedoButtons() {
+            const btnU = document.getElementById('btn-undo');
+            const btnR = document.getElementById('btn-redo');
+            if (btnU) {
+                btnU.disabled = undoStack.length <= 1;
+                btnU.title = `Undo (${Math.max(0, undoStack.length - 1)} langkah) - Ctrl+Z`;
+            }
+            if (btnR) {
+                btnR.disabled = redoStack.length === 0;
+                btnR.title = `Redo (${redoStack.length} langkah) - Ctrl+Y`;
+            }
+        }
+
+        function recordUndoSnapshot(immediate = false) {
+            if (isRestoringSnapshot) return;
+            const run = () => {
+                const snap = createAppSnapshot();
+                if (snap === lastSnapshotStr) return;
+                undoStack.push(snap);
+                if (undoStack.length > MAX_UNDO) undoStack.shift();
+                redoStack = [];
+                lastSnapshotStr = snap;
+                updateUndoRedoButtons();
+            };
+            clearTimeout(snapshotTimer);
+            if (immediate) run();
+            else snapshotTimer = setTimeout(run, 300);
+        }
+
+        function restoreAppSnapshot(snapStr) {
+            if (!snapStr) return;
+            try {
+                isRestoringSnapshot = true;
+                const s = JSON.parse(snapStr);
+                if (Array.isArray(s.tieNodes)) tieNodes = s.tieNodes;
+                if (Array.isArray(s.constraints)) constraints = s.constraints;
+                if (Array.isArray(s.coords)) coords = s.coords;
+                if (s.manualSubMode && s.manualSubMode !== manualSubMode) {
+                    manualSubMode = s.manualSubMode;
+                    const subTie = document.getElementById('submode-tieline');
+                    const subXY = document.getElementById('submode-xy');
+                    if (subTie && subXY) {
+                        subTie.classList.toggle('hidden', manualSubMode !== 'tieline');
+                        subXY.classList.toggle('hidden', manualSubMode !== 'xy');
+                    }
+                }
+                isSketchLocked = !!s.isSketchLocked;
+                lockedPts = Array.isArray(s.lockedPts) ? s.lockedPts : null;
+                lockedTieSegments = Array.isArray(s.lockedTieSegments) ? s.lockedTieSegments : [];
+                manualSeedPts = Array.isArray(s.manualSeedPts) ? s.manualSeedPts : null;
+                if (Array.isArray(s.splitCustomPoints)) splitCustomPoints = s.splitCustomPoints;
+                if (Array.isArray(s.splitLines)) splitLines = s.splitLines;
+                splitFieldNames = (s.splitFieldNames && typeof s.splitFieldNames === 'object') ? s.splitFieldNames : {};
+                isSplitLocked = !!s.isSplitLocked;
+                if (typeof s.showSplitFieldNames === 'boolean') showSplitFieldNames = s.showSplitFieldNames;
+                if (typeof s.currentMapRotation === 'number') currentMapRotation = s.currentMapRotation;
+                if (map && Array.isArray(s.mapPoints)) {
+                    clearMap();
+                    s.mapPoints.forEach(pt => addMapPoint(L.latLng(pt.lat, pt.lng)));
+                }
+                renderTieLines();
+                renderConstraints();
+                renderCoords();
+                recalculateManual();
+                refreshSplitUI();
+                lastSnapshotStr = snapStr;
+                updateUndoRedoButtons();
+            } catch (e) {
+                console.error('Gagal memulihkan snapshot:', e);
+            } finally {
+                isRestoringSnapshot = false;
+            }
+        }
+
+        function performUndo() {
+            if (undoStack.length <= 1) return;
+            const current = undoStack.pop();
+            redoStack.push(current);
+            const prev = undoStack[undoStack.length - 1];
+            restoreAppSnapshot(prev);
+            showToast('Undo berhasil.');
+        }
+
+        function performRedo() {
+            if (redoStack.length === 0) return;
+            const next = redoStack.pop();
+            undoStack.push(next);
+            restoreAppSnapshot(next);
+            showToast('Redo berhasil.');
+        }
+
+        // =========================================================================
+        // INDEXEDDB HELPER (PENYIMPANAN LOKAL KAPASITAS BESAR + MIGRASI OTOMATIS)
+        // =========================================================================
+        function initIndexedDB() {
+            return new Promise((resolve) => {
+                if (!window.indexedDB) {
+                    try { savedProjectsCache = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) { savedProjectsCache = []; }
+                    resolve(null);
+                    return;
+                }
+                const req = indexedDB.open(DB_NAME, 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(DB_STORE)) {
+                        db.createObjectStore(DB_STORE, { keyPath: 'name' });
+                    }
+                };
+                req.onsuccess = (e) => {
+                    idbInstance = e.target.result;
+                    const tx = idbInstance.transaction(DB_STORE, 'readonly');
+                    const store = tx.objectStore(DB_STORE);
+                    const getAllReq = store.getAll();
+                    getAllReq.onsuccess = () => {
+                        const rows = getAllReq.result || [];
+                        if (rows.length > 0) {
+                            savedProjectsCache = rows.sort((a, b) => (b._ts || 0) - (a._ts || 0));
+                            resolve(idbInstance);
+                        } else {
+                            // Migrasi otomatis data lama dari localStorage ke IndexedDB
+                            try {
+                                const legacy = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+                                if (Array.isArray(legacy) && legacy.length > 0) {
+                                    savedProjectsCache = legacy.map((p, idx) => ({ ...p, _ts: Date.now() - idx }));
+                                    const wtx = idbInstance.transaction(DB_STORE, 'readwrite');
+                                    const wstore = wtx.objectStore(DB_STORE);
+                                    savedProjectsCache.forEach(p => wstore.put(p));
+                                    showToast(`${legacy.length} project lama dimigrasi ke IndexedDB!`);
+                                }
+                            } catch (err) {
+                                savedProjectsCache = [];
+                            }
+                            resolve(idbInstance);
+                        }
+                    };
+                    getAllReq.onerror = () => resolve(idbInstance);
+                };
+                req.onerror = () => {
+                    try { savedProjectsCache = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) { savedProjectsCache = []; }
+                    resolve(null);
+                };
+            });
+        }
+
+        function idbPutProject(projectObj) {
+            if (!idbInstance) {
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(savedProjectsCache.slice(0, 50))); } catch (e) {}
+                return;
+            }
+            const tx = idbInstance.transaction(DB_STORE, 'readwrite');
+            tx.objectStore(DB_STORE).put(projectObj);
+        }
+
+        function idbDeleteProject(name) {
+            if (!idbInstance) {
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(savedProjectsCache.slice(0, 50))); } catch (e) {}
+                return;
+            }
+            const tx = idbInstance.transaction(DB_STORE, 'readwrite');
+            tx.objectStore(DB_STORE).delete(name);
+        }
+
+        function getSavedProjects() {
+            return savedProjectsCache;
         }
 
         function updateDisplayArea(m2) {
@@ -995,11 +1276,53 @@
         }
 
         function removeEdgePoint(idx) {
+            const n = tieNodes.length;
+            if (n <= 3) return;
+
+            // 1. Ambil posisi aktual semua titik sebelum menghapus idx
+            const currentPts = (manualSeedPts && manualSeedPts.length === n)
+                ? manualSeedPts.map(p => ({ x: p.x, y: p.y }))
+                : computeTieLinePoints().pts.map(p => ({ x: p.x, y: p.y }));
+
+            // 2. Hapus titik di indeks idx pada tieNodes dan manualSeedPts
             tieNodes.splice(idx, 1);
+            if (currentPts.length === n) {
+                currentPts.splice(idx, 1);
+                manualSeedPts = currentPts;
+
+                // 3. Perbarui panjang sisi sebelum titik yang dihapus agar menyambung lurus
+                const newN = tieNodes.length;
+                const prevIdx = (idx - 1 + newN) % newN;
+                const nextIdx = idx % newN;
+                const pPrev = manualSeedPts[prevIdx];
+                const pNext = manualSeedPts[nextIdx];
+                if (pPrev && pNext) {
+                    tieNodes[prevIdx].length = +Math.hypot(pNext.x - pPrev.x, pNext.y - pPrev.y).toFixed(2);
+                }
+            } else {
+                manualSeedPts = null;
+            }
+
+            // 4. Rapikan indeks constraints yang merujuk ke titik yang dihapus / bergeser
+            constraints = constraints.filter(c => {
+                if (c.type === 'diag') return c.from !== idx && c.to !== idx;
+                return c.vertex !== idx;
+            }).map(c => {
+                const updated = { ...c };
+                if (updated.type === 'diag') {
+                    if (updated.from > idx) updated.from -= 1;
+                    if (updated.to > idx) updated.to -= 1;
+                } else {
+                    if (updated.vertex > idx) updated.vertex -= 1;
+                }
+                return updated;
+            });
+
             relabelNodes();
             renderTieLines();
             renderConstraints();
             recalculateManual();
+            showToast('Titik sudut dihapus tanpa mengubah posisi titik lain.');
         }
 
         function loadSampleTieLine() {
@@ -1007,6 +1330,42 @@
         }
 
         function loadSampleMethod(method) {
+            const setSampleBtnStyles = () => {
+                ['diag', 'tie', 'offset'].forEach(m => {
+                    const btn = document.getElementById(`btn-sample-${m}`);
+                    if (!btn) return;
+                    btn.className = (activeSampleMethod === m)
+                        ? 'text-[10px] font-bold bg-emerald-600 text-white px-2 py-1 rounded-md border border-emerald-700 shadow-sm transition'
+                        : 'text-[10px] font-medium bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 text-slate-600 px-2 py-1 rounded-md border border-slate-200 transition';
+                });
+            };
+
+            // Jika tombol contoh yang sama diklik lagi, kembalikan project asli
+            if (activeSampleMethod === method && sampleBackupState) {
+                tieNodes = sampleBackupState.tieNodes;
+                constraints = sampleBackupState.constraints;
+                manualSeedPts = sampleBackupState.manualSeedPts;
+                activeSampleMethod = null;
+                sampleBackupState = null;
+                setSampleBtnStyles();
+                renderTieLines();
+                renderConstraints();
+                recalculateManual();
+                showToast('Kembali ke project yang sedang Anda kerjakan!');
+                return;
+            }
+
+            // Simpan backup project asli sebelum masuk mode contoh
+            if (!sampleBackupState) {
+                sampleBackupState = {
+                    tieNodes: JSON.parse(JSON.stringify(tieNodes)),
+                    constraints: JSON.parse(JSON.stringify(constraints)),
+                    manualSeedPts: manualSeedPts ? JSON.parse(JSON.stringify(manualSeedPts)) : null
+                };
+            }
+
+            activeSampleMethod = method;
+            manualSeedPts = null;
             tieNodes = [
                 { label: 'A', length: 12 },
                 { label: 'B', length: 10 },
@@ -1014,23 +1373,16 @@
                 { label: 'D', length: 10 }
             ];
             if (method === 'diag') {
-                constraints = [
-                    { type: 'diag', from: 0, to: 2, len: 15.62 }
-                ];
-                showToast('Contoh 1: Diagonal Antar Titik (A–C = 15.62 m) dimuat!');
+                constraints = [{ type: 'diag', from: 0, to: 2, len: 15.62 }];
+                showToast('Contoh Diagonal aktif (klik lagi untuk kembali).');
             } else if (method === 'tie') {
-                // Segitiga bantu 3-4-5 tepat di sudut siku-siku B
-                constraints = [
-                    { type: 'tie', vertex: 1, a: 3, b: 4, c: 5 }
-                ];
-                showToast('Contoh 2: Garis Bantu Sudut 3–4–5 m di B dimuat!');
+                constraints = [{ type: 'tie', vertex: 1, a: 3, b: 4, c: 5 }];
+                showToast('Contoh Garis Bantu Sudut aktif (klik lagi untuk kembali).');
             } else if (method === 'offset') {
-                // Perpanjangan sisi lurus ke luar di sudut A: a=2m, b=3m, tarik luar c=√(2²+3²)=3.61m (sudut luar 90° -> sudut dalam 90°)
-                constraints = [
-                    { type: 'offset', vertex: 0, dir: 'out', a: 2, b: 3, c: 3.61 }
-                ];
-                showToast('Contoh 3: Perpanjangan Sisi (Sudut Luar) di A dimuat!');
+                constraints = [{ type: 'offset', vertex: 0, dir: 'out', a: 2, b: 3, c: 3.61 }];
+                showToast('Contoh Perpanjangan Sisi aktif (klik lagi untuk kembali).');
             }
+            setSampleBtnStyles();
             renderTieLines();
             renderConstraints();
             recalculateManual();
@@ -1062,10 +1414,10 @@
                     if (th === null) {
                         warnings.push(`Pengunci #${idx + 1} (Garis Bantu Sudut): Angka sisi (${c.a}, ${c.b}, ${c.c} m) tidak bisa membentuk segitiga yang valid.`);
                         if (c.a > 0 && c.b > 0 && c.c > 0) {
-                            invalidAngleMap[c.vertex] = { a: c.a, b: c.b, c: c.c, isExt: false, dir: 'in' };
+                            invalidAngleMap[c.vertex] = { idx, a: c.a, b: c.b, c: c.c, isExt: false, dir: 'in' };
                         }
                     } else {
-                        angleMap[c.vertex] = { theta: th, a: c.a, b: c.b, c: c.c, isExt: false, dir: 'in' };
+                        angleMap[c.vertex] = { idx, theta: th, a: c.a, b: c.b, c: c.c, isExt: false, dir: 'in' };
                     }
                 } else if (c.type === 'offset') {
                     // Perpanjangan lurus sisi ke luar membentuk sudut luar (phi)
@@ -1073,10 +1425,10 @@
                     if (phi === null) {
                         warnings.push(`Pengunci #${idx + 1} (Perpanjangan Sisi): Angka (${c.a}, ${c.b}, ${c.c} m) tidak bisa membentuk segitiga luar yang valid.`);
                         if (c.a > 0 && c.b > 0 && c.c > 0) {
-                            invalidAngleMap[c.vertex] = { a: c.a, b: c.b, c: c.c, isExt: true, dir: c.dir || 'in' };
+                            invalidAngleMap[c.vertex] = { idx, a: c.a, b: c.b, c: c.c, isExt: true, dir: c.dir || 'in' };
                         }
                     } else {
-                        angleMap[c.vertex] = { theta: Math.PI - phi, a: c.a, b: c.b, c: c.c, isExt: true, dir: c.dir || 'in' };
+                        angleMap[c.vertex] = { idx, theta: Math.PI - phi, a: c.a, b: c.b, c: c.c, isExt: true, dir: c.dir || 'in' };
                     }
                 } else if (c.type === 'diag') {
                     if (c.len <= 0) {
@@ -1111,44 +1463,29 @@
                     if (info.isExt) {
                         if (info.dir === 'out') {
                             // Perpanjang sisi keluar (berlawanan arah uNext), ukur jarak b pada sisi masuk (uPrev)
-                            p1 = { x: pts[i].x - a * uNext.x, y: pts[i].y - a * uNext.y };
-                            p2 = { x: pts[i].x + b * uPrev.x, y: pts[i].y + b * uPrev.y };
+                            p1 = { x: pts[i].x - uNext.x * a, y: pts[i].y - uNext.y * a };
+                            p2 = { x: pts[i].x + uPrev.x * b, y: pts[i].y + uPrev.y * b };
                         } else {
                             // Perpanjang sisi masuk (berlawanan arah uPrev), ukur jarak b pada sisi keluar (uNext)
-                            p1 = { x: pts[i].x - a * uPrev.x, y: pts[i].y - a * uPrev.y };
-                            p2 = { x: pts[i].x + b * uNext.x, y: pts[i].y + b * uNext.y };
+                            p1 = { x: pts[i].x - uPrev.x * a, y: pts[i].y - uPrev.y * a };
+                            p2 = { x: pts[i].x + uNext.x * b, y: pts[i].y + uNext.y * b };
                         }
                     } else {
-                        // Garis Bantu Sudut (Tie-Line) di dalam sudut antara sisi prev dan next
-                        p1 = { x: pts[i].x + a * uPrev.x, y: pts[i].y + a * uPrev.y };
-                        p2 = { x: pts[i].x + b * uNext.x, y: pts[i].y + b * uNext.y };
+                        // Garis bantu sudut di dalam (tie-line)
+                        p1 = { x: pts[i].x + uPrev.x * a, y: pts[i].y + uPrev.y * a };
+                        p2 = { x: pts[i].x + uNext.x * b, y: pts[i].y + uNext.y * b };
                     }
 
-                    // Hitung selisih lebih/kurang untuk ditampilkan di preview saat angka tidak valid
-                    let segLabel = null;
-                    let isInvalidSeg = false;
-                    if (invalidAngleMap[i]) {
-                        const cVal = info.c || 0;
-                        const maxC = a + b;
-                        const minC = Math.abs(a - b);
-                        isInvalidSeg = true;
-                        if (cVal >= maxC) {
-                            const diff = cVal - maxC;
-                            segLabel = `${cVal.toFixed(2)} m (+${diff.toFixed(2)} m lebih)`;
-                        } else if (cVal <= minC) {
-                            const diff = minC - cVal;
-                            segLabel = `${cVal.toFixed(2)} m (-${diff.toFixed(2)} m kurang)`;
-                        }
-                    }
-
-                    tieSegments.push({ p1: pts[i], p2: p1, len: a });
-                    tieSegments.push({ p1: pts[i], p2: p2, len: b });
-                    tieSegments.push({ p1, p2, len: info.c, label: segLabel, isInvalid: isInvalidSeg });
+                    const isInvalidSeg = !!invalidAngleMap[i];
+                    const segLabel = isInvalidSeg ? `${Number(info.c || 0).toFixed(2)} m (!)` : `${Number(info.c || 0).toFixed(2)} m`;
+                    tieSegments.push({ p1: pts[i], p2: p1, len: a, hitboxMeta: { mode: 'manualConstraint', constraintIdx: info.idx, field: 'a', label: `Bantu a`, value: a } });
+                    tieSegments.push({ p1: pts[i], p2: p2, len: b, hitboxMeta: { mode: 'manualConstraint', constraintIdx: info.idx, field: 'b', label: `Bantu b`, value: b } });
+                    tieSegments.push({ p1, p2, len: info.c, label: segLabel, isInvalid: isInvalidSeg, hitboxMeta: { mode: 'manualConstraint', constraintIdx: info.idx, field: 'c', label: `Tarik c`, value: info.c } });
                 }
             }
 
             // Jika sama sekali belum ada pengunci yang valid, gambar bentuk poligon terbuka yang rapi (sudut bebas)
-            // dan tetap tampilkan garis bantu yang invalid (jika ada) agar ketidaksesuaiannya langsung terlihat
+            // dan tetap jalankan relaxation solver untuk seluruh panjang sisi agar perubahan meter langsung mengubah garis!
             const hasValidConstraint = constraints.length > 0 && (
                 Object.keys(angleMap).length > 0 ||
                 constraints.some(c => c.type === 'diag' && c.len > 0)
@@ -1165,6 +1502,39 @@
                             x: pts[i].x + lenCurr * Math.cos(heading),
                             y: pts[i].y + lenCurr * Math.sin(heading)
                         };
+                    }
+                }
+                // Saat user sedang drag titik di mode bebas, lewati relaxation solver agar B & semua titik bebas digeser!
+                const isFreeDragging = dragSketchIdx !== -1 && constraints.length === 0;
+                if (!isFreeDragging) {
+                    // Relaksasi panjang sisi pada mode bebas (tanpa pengunci) tanpa mengunci pts[1].y = 0
+                    for (let iter = 0; iter < 180; iter++) {
+                        for (let i = 0; i < n; i++) {
+                            const target = tieNodes[i].length;
+                            if (target <= 0) continue;
+                            const p1 = pts[i];
+                            const p2 = pts[(i + 1) % n];
+                            if (!p1 || !p2) continue;
+                            const dx = p2.x - p1.x;
+                            const dy = p2.y - p1.y;
+                            const d = Math.hypot(dx, dy);
+                            if (d < 1e-6) continue;
+                            const diff = (d - target) / d;
+                            const fixed1 = i === 0;
+                            const fixed2 = ((i + 1) % n) === 0;
+                            if (!fixed1 && !fixed2) {
+                                p1.x += dx * 0.5 * diff;
+                                p1.y += dy * 0.5 * diff;
+                                p2.x -= dx * 0.5 * diff;
+                                p2.y -= dy * 0.5 * diff;
+                            } else if (fixed1 && !fixed2) {
+                                p2.x -= dx * diff;
+                                p2.y -= dy * diff;
+                            } else if (!fixed1 && fixed2) {
+                                p1.x += dx * diff;
+                                p1.y += dy * diff;
+                            }
+                        }
                     }
                 }
                 buildAllAuxSegments();
@@ -1319,7 +1689,8 @@
             }
 
             // Tambahkan seluruh garis diagonal ke tieSegments dengan selisih aktual jika ada
-            activeDiags.forEach(c => {
+            constraints.forEach((c, idx) => {
+                if (c.type !== 'diag' || c.len <= 0 || c.from === c.to) return;
                 const p1 = pts[c.from];
                 const p2 = pts[c.to];
                 if (!p1 || !p2) return;
@@ -1334,7 +1705,16 @@
                     label = `${c.len.toFixed(2)} m (${sign})`;
                     warnings.push(`Diagonal ${tieNodes[c.from].label}–${tieNodes[c.to].label} (${c.len} m) berselisih ${Math.abs(err).toFixed(2)} m dari bentuk optimal.`);
                 }
-                tieSegments.push({ p1, p2, len: c.len, label, isInvalid });
+                tieSegments.push({
+                    p1, p2, len: c.len, label, isInvalid,
+                    hitboxMeta: {
+                        mode: 'manualConstraint',
+                        constraintIdx: idx,
+                        field: 'len',
+                        label: `Diag ${tieNodes[c.from].label}–${tieNodes[c.to].label}`,
+                        value: c.len
+                    }
+                });
             });
 
             // Gambar seluruh garis bantu sudut & perpanjangan sisi untuk SEMUA sudut (A, B, C, D, E, dst.)
@@ -1465,6 +1845,7 @@
 
             const ctx = canvas.getContext('2d');
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+            sketchLabelHitboxes = [];
             if (pts.length < 2) return;
 
             // Sertakan semua titik (termasuk ujung garis bantu / perpanjangan luar) agar sketsa tidak terpotong
@@ -1488,10 +1869,10 @@
             const midX = (minX + maxX) / 2;
             const midY = (minY + maxY) / 2;
 
-            const toX = x => canvas.width / 2 + (x - midX) * scale;
-            const toY = y => canvas.height / 2 - (y - midY) * scale;
-            const fromX = cx => midX + (cx - canvas.width / 2) / scale;
-            const fromY = cy => midY - (cy - canvas.height / 2) / scale;
+            const toX = x => canvas.width / 2 + sketchPan.x + (x - midX) * scale;
+            const toY = y => canvas.height / 2 + sketchPan.y - (y - midY) * scale;
+            const fromX = cx => midX + (cx - canvas.width / 2 - sketchPan.x) / scale;
+            const fromY = cy => midY - (cy - canvas.height / 2 - sketchPan.y) / scale;
             sketchTransform = { toX, toY, fromX, fromY, pts };
 
             // Gambar Polygon Tanah
@@ -1507,103 +1888,134 @@
             ctx.fill();
             ctx.stroke();
 
-            // Gambar Garis Bantu Putus-putus & Label Jarak (meter)
-            tieSegments.forEach(seg => {
-                const x1 = toX(seg.p1.x);
-                const y1 = toY(seg.p1.y);
-                const x2 = toX(seg.p2.x);
-                const y2 = toY(seg.p2.y);
+            // Helper: gambar label meter mengikuti arah garis; jika sempit, geser ke luar dengan garis penunjuk
+            const drawRotatedLabel = (x1, y1, x2, y2, text, bg, border, textColor, hitboxMeta) => {
+                const dx = x2 - x1;
+                const dy = y2 - y1;
+                const segPxLen = Math.hypot(dx, dy);
+                let angle = Math.atan2(dy, dx);
+                if (angle > Math.PI / 2 || angle < -Math.PI / 2) angle += Math.PI;
+
+                ctx.font = '600 10.5px Inter, sans-serif';
+                const tw = ctx.measureText(text).width + 10;
+                const th = 17;
+                const mx = (x1 + x2) / 2;
+                const my = (y1 + y2) / 2;
+
+                let lx = mx, ly = my;
+                if (segPxLen < tw + 12) {
+                    const nx = -(dy / (segPxLen || 1));
+                    const ny = dx / (segPxLen || 1);
+                    const offset = 22;
+                    lx = mx + nx * offset;
+                    ly = my + ny * offset;
+                    ctx.save();
+                    ctx.strokeStyle = border;
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([2, 2]);
+                    ctx.beginPath();
+                    ctx.moveTo(mx, my);
+                    ctx.lineTo(lx, ly);
+                    ctx.stroke();
+                    ctx.restore();
+                }
 
                 ctx.save();
-                ctx.strokeStyle = '#e11d48';
-                ctx.setLineDash([4, 3]);
-                ctx.lineWidth = 1.8;
-                ctx.beginPath();
-                ctx.moveTo(x1, y1);
-                ctx.lineTo(x2, y2);
-                ctx.stroke();
-                ctx.restore();
-
-                // Titik kecil di ujung garis bantu
-                ctx.fillStyle = '#e11d48';
-                ctx.beginPath();
-                ctx.arc(x1, y1, 2.5, 0, Math.PI * 2);
-                ctx.arc(x2, y2, 2.5, 0, Math.PI * 2);
-                ctx.fill();
-
-                // Label meter untuk diagonal / garis bantu (atau selisih lebih/kurang saat tidak valid)
-                const distVal = typeof seg.len === 'number' && seg.len > 0
-                    ? seg.len
-                    : Math.hypot(seg.p2.x - seg.p1.x, seg.p2.y - seg.p1.y);
-                const dLabel = seg.label ? seg.label : `${distVal.toFixed(2)} m`;
-                const dmx = (x1 + x2) / 2;
-                const dmy = (y1 + y2) / 2;
-                ctx.font = '600 10px Inter, sans-serif';
-                const dtw = ctx.measureText(dLabel).width + 10;
-
-                ctx.fillStyle = seg.isInvalid ? 'rgba(254, 243, 199, 0.96)' : 'rgba(255, 241, 242, 0.95)';
-                ctx.strokeStyle = seg.isInvalid ? '#f59e0b' : '#fda4af';
+                ctx.translate(lx, ly);
+                if (segPxLen >= tw + 12) ctx.rotate(angle);
+                ctx.fillStyle = bg;
+                ctx.strokeStyle = border;
                 ctx.lineWidth = 1;
                 ctx.beginPath();
-                ctx.roundRect(dmx - dtw / 2, dmy - 8, dtw, 16, 8);
+                ctx.roundRect(-tw / 2, -th / 2, tw, th, 8);
                 ctx.fill();
                 ctx.stroke();
-
-                ctx.fillStyle = seg.isInvalid ? '#92400e' : '#be123c';
+                ctx.fillStyle = textColor;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(dLabel, dmx, dmy);
-            });
+                ctx.fillText(text, 0, 0);
+                ctx.restore();
 
-            // Gambar Label Jarak (meter) di Tengah Setiap Sisi
-            ctx.font = '600 11px Inter, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
+                if (hitboxMeta) {
+                    sketchLabelHitboxes.push({
+                        cx: lx,
+                        cy: ly,
+                        r: Math.max(tw / 2, 16),
+                        meta: hitboxMeta
+                    });
+                }
+            };
+
+            // Gambar Label Panjang Sisi
             for (let i = 0; i < pts.length; i++) {
                 const p1 = pts[i];
                 const p2 = pts[(i + 1) % pts.length];
-                const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-                const mx = (toX(p1.x) + toX(p2.x)) / 2;
-                const my = (toY(p1.y) + toY(p2.y)) / 2;
-                const label = `${dist.toFixed(2)} m`;
-                const tw = ctx.measureText(label).width + 10;
-
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-                ctx.strokeStyle = '#cbd5e1';
-                ctx.lineWidth = 1;
-                ctx.beginPath();
-                ctx.roundRect(mx - tw / 2, my - 9, tw, 18, 9);
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.fillStyle = '#0f172a';
-                ctx.fillText(label, mx, my);
+                const d = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+                const meta = (manualSubMode === 'tieline' && !isSketchLocked)
+                    ? { mode: 'manualEdge', edgeIdx: i, label: `${p1.label}–${p2.label}`, value: d }
+                    : null;
+                drawRotatedLabel(
+                    toX(p1.x), toY(p1.y), toX(p2.x), toY(p2.y),
+                    `${d.toFixed(2)} m`,
+                    'rgba(255, 255, 255, 0.94)', '#059669', '#065f46',
+                    meta
+                );
             }
 
-            // Gambar Titik Sudut & Huruf
-            pts.forEach((p, idx) => {
+            // Gambar Garis Bantu / Diagonal / Perpanjangan Sisi (Putus-putus Merah)
+            tieSegments.forEach(seg => {
+                if (!seg.p1 || !seg.p2) return;
+                ctx.save();
+                ctx.strokeStyle = seg.isInvalid ? '#f59e0b' : '#e11d48';
+                ctx.lineWidth = 1.8;
+                ctx.setLineDash([5, 4]);
+                ctx.beginPath();
+                ctx.moveTo(toX(seg.p1.x), toY(seg.p1.y));
+                ctx.lineTo(toX(seg.p2.x), toY(seg.p2.y));
+                ctx.stroke();
+                ctx.restore();
+
+                const lbl = seg.label || `${Number(seg.len || 0).toFixed(2)} m`;
+                drawRotatedLabel(
+                    toX(seg.p1.x), toY(seg.p1.y), toX(seg.p2.x), toY(seg.p2.y),
+                    lbl,
+                    seg.isInvalid ? 'rgba(254, 243, 199, 0.95)' : 'rgba(255, 241, 242, 0.95)',
+                    seg.isInvalid ? '#f59e0b' : '#fda4af',
+                    seg.isInvalid ? '#92400e' : '#be123c',
+                    seg.hitboxMeta || null
+                );
+            });
+
+            // Gambar Titik Sudut & Nama Patok
+            const polyCx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+            const polyCy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+            pts.forEach((p, i) => {
                 const cx = toX(p.x);
                 const cy = toY(p.y);
-                const isActive = (idx === dragSketchIdx || idx === hoverSketchIdx) && !isSketchLocked;
-                const radius = isActive ? 7.5 : 5;
+                const isActive = !isSketchLocked && (i === hoverSketchIdx || i === dragSketchIdx);
                 if (isActive) {
                     ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
                     ctx.beginPath();
-                    ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+                    ctx.arc(cx, cy, 11, 0, Math.PI * 2);
                     ctx.fill();
                 }
-                ctx.fillStyle = isActive ? '#059669' : '#047857';
+                ctx.fillStyle = '#047857';
                 ctx.beginPath();
-                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.arc(cx, cy, isActive ? 6.5 : 4.5, 0, Math.PI * 2);
                 ctx.fill();
 
+                const dx = p.x - polyCx;
+                const dy = p.y - polyCy;
+                const dLen = Math.hypot(dx, dy) || 1;
                 ctx.fillStyle = '#1e293b';
                 ctx.font = 'bold 12px Inter, sans-serif';
-                ctx.fillText(p.label, cx, cy - 13);
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(p.label, cx + (dx / dLen) * 16, cy - (dy / dLen) * 16);
             });
         }
 
-        // === LOGIKA 2: PETA SATELIT (DRAGGABLE + LABEL JARAK) ===
+        // === LOGIKA 2: PETA SATELIT (DRAGGABLE + LABEL JARAK ROTASI + MODE PIN) ===
         function initMap() {
             if (map) return;
             map = L.map('map').setView([-7.85, 112.01], 17);
@@ -1614,8 +2026,80 @@
             }).addTo(map);
 
             map.on('click', e => {
-                addMapPoint(e.latlng);
+                if (mapInputMode === 'click') addMapPoint(e.latlng);
             });
+            map.on('zoomend', () => {
+                updateMapVisuals();
+            });
+        }
+
+        function setMapInputMode(mode) {
+            mapInputMode = mode;
+            const btnClick = document.getElementById('btn-map-mode-click');
+            const btnPin = document.getElementById('btn-map-mode-pin');
+            const btnPick = document.getElementById('btn-pick-center-coord');
+            const pinEl = document.getElementById('map-center-pin');
+            if (btnClick && btnPin) {
+                btnClick.className = mode === 'click'
+                    ? 'px-2.5 py-1 rounded-lg font-semibold bg-emerald-600 text-white border border-emerald-700 transition'
+                    : 'px-2.5 py-1 rounded-lg font-semibold bg-white text-slate-600 border border-slate-300 hover:bg-slate-100 transition';
+                btnPin.className = mode === 'pin'
+                    ? 'px-2.5 py-1 rounded-lg font-semibold bg-rose-600 text-white border border-rose-700 transition'
+                    : 'px-2.5 py-1 rounded-lg font-semibold bg-white text-slate-600 border border-slate-300 hover:bg-slate-100 transition';
+            }
+            if (btnPick) btnPick.classList.toggle('hidden', mode !== 'pin');
+            if (pinEl) pinEl.classList.toggle('hidden', mode !== 'pin');
+            showToast(mode === 'pin' ? 'Mode Pin Tengah aktif: geser peta lalu tekan "+ Pilih Koordinat Ini".' : 'Mode Klik Langsung aktif.');
+        }
+
+        function pickCenterMapCoord() {
+            initMap();
+            const center = map.getCenter();
+            addMapPoint(center);
+            showToast(`Patok ${String.fromCharCode(65 + ((mapPoints.length - 1) % 26))} ditambahkan!`);
+        }
+
+        function relabelMapMarkers() {
+            mapMarkers.forEach((m, idx) => {
+                const label = String.fromCharCode(65 + (idx % 26));
+                m.setIcon(L.divIcon({
+                    className: 'vertex-icon',
+                    html: label,
+                    iconSize: [22, 22],
+                    iconAnchor: [11, 11]
+                }));
+            });
+        }
+
+        function renderMapCoordsList() {
+            const el = document.getElementById('map-coords-list');
+            if (!el) return;
+            if (mapPoints.length === 0) {
+                el.innerHTML = `<p class="text-[11px] text-slate-400 col-span-2 text-center py-2">Belum ada patok di peta.</p>`;
+                return;
+            }
+            el.innerHTML = mapPoints.map((pt, i) => {
+                const lbl = String.fromCharCode(65 + (i % 26));
+                return `<div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0">${lbl}</span>
+                        <span class="text-[11px] font-mono text-slate-700 truncate">${pt.lat.toFixed(6)}, ${pt.lng.toFixed(6)}</span>
+                    </div>
+                    <button onclick="removeMapPoint(${i})" class="text-rose-500 hover:text-rose-700 font-bold text-base leading-none px-1" title="Hapus patok ${lbl}">&times;</button>
+                </div>`;
+            }).join('');
+        }
+
+        function removeMapPoint(idx) {
+            if (idx < 0 || idx >= mapPoints.length) return;
+            const removedLbl = String.fromCharCode(65 + (idx % 26));
+            mapPoints.splice(idx, 1);
+            const m = mapMarkers.splice(idx, 1)[0];
+            if (m && map) map.removeLayer(m);
+            mapBasePoints = null;
+            relabelMapMarkers();
+            updateMapVisuals();
+            showToast(`Patok ${removedLbl} dihapus, patok tetangga otomatis tersambung.`);
         }
 
         function addMapPoint(latlng) {
@@ -1646,6 +2130,7 @@
 
         function updateMapVisuals() {
             document.getElementById('map-point-count').textContent = mapPoints.length;
+            renderMapCoordsList();
 
             // Hapus polygon & label jarak lama
             if (mapPolygon) {
@@ -1654,8 +2139,12 @@
             }
             mapEdgeLines.forEach(line => map.removeLayer(line));
             mapEdgeLines = [];
+            mapEdgeLabels.forEach(lbl => map.removeLayer(lbl));
+            mapEdgeLabels = [];
 
             let perimeter = 0;
+            const zoom = map ? map.getZoom() : 17;
+            const fontSize = zoom >= 19 ? 10.5 : (zoom >= 17 ? 9.5 : 8.5);
 
             if (mapPoints.length >= 2) {
                 if (mapPoints.length >= 3) {
@@ -1667,21 +2156,36 @@
                     }).addTo(map);
                 }
 
-                // Gambar label jarak di tengah setiap sisi
+                // Gambar label jarak berotasi mengikuti sudut garis (responsif zoom)
                 const edgeCount = mapPoints.length >= 3 ? mapPoints.length : 1;
                 for (let i = 0; i < edgeCount; i++) {
                     const p1 = mapPoints[i];
                     const p2 = mapPoints[(i + 1) % mapPoints.length];
-                    const dist = p1.distanceTo(p2); // Akurat dalam meter (Leaflet geodesic)
+                    const dist = p1.distanceTo(p2);
                     perimeter += dist;
 
                     const line = L.polyline([p1, p2], { color: '#059669', weight: 2.5 }).addTo(map);
-                    line.bindTooltip(`${dist.toFixed(2)} m`, {
-                        permanent: true,
-                        direction: 'center',
-                        className: 'dist-tooltip'
-                    });
                     mapEdgeLines.push(line);
+
+                    if (map) {
+                        const sp1 = map.latLngToLayerPoint(p1);
+                        const sp2 = map.latLngToLayerPoint(p2);
+                        const pxLen = Math.hypot(sp2.x - sp1.x, sp2.y - sp1.y);
+                        // Sembunyikan sementara jika zoom sangat jauh / sisi terlalu pendek di layar agar tidak menutupi huruf
+                        if (pxLen >= 34) {
+                            let angle = Math.atan2(sp2.y - sp1.y, sp2.x - sp1.x) * (180 / Math.PI);
+                            if (angle > 90 || angle < -90) angle += 180;
+                            const mid = L.latLng((p1.lat + p2.lat) / 2, (p1.lng + p2.lng) / 2);
+                            const labelIcon = L.divIcon({
+                                className: '',
+                                html: `<div class="edge-rot-label" style="font-size:${fontSize}px; transform: translate(-50%, -50%) rotate(${angle.toFixed(1)}deg);">${dist.toFixed(2)} m</div>`,
+                                iconSize: [0, 0],
+                                iconAnchor: [0, 0]
+                            });
+                            const lblMarker = L.marker(mid, { icon: labelIcon, interactive: false }).addTo(map);
+                            mapEdgeLabels.push(lblMarker);
+                        }
+                    }
                 }
             }
 
@@ -1691,16 +2195,17 @@
 
         function undoMapPoint() {
             if (mapPoints.length === 0) return;
-            mapPoints.pop();
-            const m = mapMarkers.pop();
-            if (m) map.removeLayer(m);
-            updateMapVisuals();
+            removeMapPoint(mapPoints.length - 1);
         }
 
         function clearMap() {
             mapPoints = [];
             mapMarkers.forEach(m => map.removeLayer(m));
             mapMarkers = [];
+            if (mapSplitLinesLayer && map) {
+                map.removeLayer(mapSplitLinesLayer);
+                mapSplitLinesLayer = null;
+            }
             currentMapRotation = 0;
             mapBasePoints = null;
             mapRotationAnchor = null;
@@ -1710,15 +2215,67 @@
             if (label) label.textContent = '0°';
             updateMapVisuals();
         }
+        function openPlaceOnMapModal(source = 'manual') {
+            placeMapSource = source;
+            const modal = document.getElementById('place-map-modal');
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
 
-        function setMapRotation(deg) {
-            if (mapPoints.length < 2) {
-                const slider = document.getElementById('map-rot-slider');
-                const label = document.getElementById('map-rot-label');
-                if (slider) slider.value = deg;
-                if (label) label.textContent = `${deg}°`;
+        function closePlaceOnMapModal() {
+            const modal = document.getElementById('place-map-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function applyPlaceOnMap() {
+            const lat = parseFloat(document.getElementById('place-lat').value);
+            const lng = parseFloat(document.getElementById('place-lng').value);
+            if (isNaN(lat) || isNaN(lng)) {
+                showToast('Latitude / Longitude tidak valid.');
                 return;
             }
+            const poly = getBasePolygonForSplit();
+            if (!poly || poly.length < 3) {
+                showToast('Sketsa manual belum memiliki minimal 3 titik.');
+                return;
+            }
+            closePlaceOnMapModal();
+            switchTab('peta');
+            initMap();
+            clearMap();
+            const metersPerDegLat = 111320;
+            const metersPerDegLng = 111320 * Math.cos(lat * Math.PI / 180);
+            const origin = poly[0];
+            poly.forEach(pt => {
+                const dx = pt.x - origin.x;
+                const dy = pt.y - origin.y;
+                addMapPoint(L.latLng(lat + dy / metersPerDegLat, lng + dx / metersPerDegLng));
+            });
+            // Jika ditempel dari tab Pecah Bidang, ikut gambar garis potong ungu/hijau di atas peta
+            if (placeMapSource === 'pecah' && splitLines.length > 0) {
+                syncSplitLineEndpoints(poly);
+                mapSplitLinesLayer = L.layerGroup().addTo(map);
+                splitLines.forEach(ln => {
+                    const p1 = L.latLng(lat + (ln.p1.y - origin.y) / metersPerDegLat, lng + (ln.p1.x - origin.x) / metersPerDegLng);
+                    const p2 = L.latLng(lat + (ln.p2.y - origin.y) / metersPerDegLat, lng + (ln.p2.x - origin.x) / metersPerDegLng);
+                    L.polyline([p1, p2], {
+                        color: isSplitLocked ? '#059669' : '#7c3aed',
+                        weight: 2.5,
+                        dashArray: isSplitLocked ? null : '6, 5'
+                    }).addTo(mapSplitLinesLayer);
+                });
+                showToast('Hasil Pecah Bidang & garis potong berhasil ditempel ke Peta Satelit!');
+            } else {
+                showToast('Sketsa manual berhasil ditempel ke Peta Satelit!');
+            }
+            if (mapPoints.length > 0) map.fitBounds(mapPoints, { padding: [40, 40] });
+        }
+
+        function setMapRotation(deg) {
+            if (mapPoints.length < 2) return;
             if (!mapBasePoints || mapBasePoints.length !== mapPoints.length) {
                 // Simpan titik dasar & titik pusat (centroid) saat mulai memutar
                 const avgLat = mapPoints.reduce((s, p) => s + p.lat, 0) / mapPoints.length;
@@ -1775,27 +2332,30 @@
                 if (currentTab === 'peta') updateDisplayArea(0);
                 return;
             }
-            const radius = 6378137;
-            let area = 0;
-            const n = mapPoints.length;
-            for (let i = 0; i < n; i++) {
-                const p1 = mapPoints[i];
-                const p2 = mapPoints[(i + 1) % n];
-                area += (p2.lng - p1.lng) * (Math.PI / 180) * (2 + Math.sin(p1.lat * Math.PI / 180) + Math.sin(p2.lat * Math.PI / 180));
-            }
-            area = Math.abs(area * radius * radius / 2.0);
+            const refLat = mapPoints[0].lat;
+            const refLng = mapPoints[0].lng;
+            const metersPerDegLat = 111320;
+            const metersPerDegLng = 111320 * Math.cos(refLat * Math.PI / 180);
+            const xyPts = mapPoints.map(pt => ({
+                x: (pt.lng - refLng) * metersPerDegLng,
+                y: (pt.lat - refLat) * metersPerDegLat
+            }));
+            const area = shoelaceArea(xyPts);
             if (currentTab === 'peta') updateDisplayArea(area);
         }
 
-        // === MANAJEMEN PROJECT (BARU, BUKA, SIMPAN LOKAL, EKSPOR/IMPOR CSV SHEET) ===
-        const STORAGE_KEY = 'geoukur_pro_projects_v1';
-
-        function getSavedProjects() {
-            try {
-                return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-            } catch (e) {
-                return [];
+        function fillMyLocationForPlace() {
+            if (!navigator.geolocation) {
+                showToast('Browser tidak mendukung geolokasi.');
+                return;
             }
+            navigator.geolocation.getCurrentPosition(pos => {
+                document.getElementById('place-lat').value = pos.coords.latitude.toFixed(6);
+                document.getElementById('place-lng').value = pos.coords.longitude.toFixed(6);
+                showToast('Koordinat lokasi Anda berhasil diisi!');
+            }, () => {
+                showToast('Tidak dapat mengakses lokasi Anda.');
+            });
         }
 
         function newProject() {
@@ -1825,9 +2385,9 @@
         function saveProjectLocal() {
             const name = (document.getElementById('project-name-input').value || 'Lahan Baru').trim();
             currentProjectName = name;
-            const list = getSavedProjects().filter(p => p.name !== name);
             const projectObj = {
                 name,
+                _ts: Date.now(),
                 updatedAt: new Date().toLocaleString('id-ID'),
                 tieNodes,
                 constraints,
@@ -1846,16 +2406,17 @@
                 isSplitLocked,
                 showSplitFieldNames
             };
-            list.unshift(projectObj);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 50)));
-            showToast(`Project "${name}" tersimpan (semua sub-menu)!`);
+            savedProjectsCache = [projectObj, ...savedProjectsCache.filter(p => p.name !== name)];
+            idbPutProject(projectObj);
+            showToast(`Project "${name}" tersimpan di IndexedDB (semua sub-menu)!`);
             syncToGAS(projectObj);
         }
 
         function deleteProject(idx) {
-            const list = getSavedProjects();
-            list.splice(idx, 1);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+            const target = savedProjectsCache[idx];
+            if (!target) return;
+            savedProjectsCache.splice(idx, 1);
+            idbDeleteProject(target.name);
             openProjectModal();
             showToast('Project dihapus.');
         }
@@ -1942,7 +2503,15 @@
                     fillOpacity: 0.22,
                     weight: 2
                 }).addTo(showAllSavedLayer);
-                poly.bindTooltip(`<strong>${p.name}</strong><br>${(p.areaM2 || 0).toFixed(2)} m²`, {
+                const savedIdx = getSavedProjects().findIndex(sp => sp.name === p.name);
+                poly.bindPopup(`
+                    <div class="text-xs space-y-1">
+                        <p class="font-bold text-slate-800">${p.name}</p>
+                        <p class="text-slate-600">Luas: <strong>${(p.areaM2 || 0).toFixed(2)} m²</strong></p>
+                        ${savedIdx !== -1 ? `<button onclick="loadProject(${savedIdx})" class="mt-1 bg-emerald-600 text-white px-2.5 py-1 rounded text-[11px] font-semibold">Buka Project</button>` : ''}
+                    </div>
+                `);
+                poly.bindTooltip(`<strong>${p.name}</strong>`, {
                     permanent: true,
                     direction: 'center',
                     className: 'dist-tooltip'
@@ -1970,44 +2539,47 @@
                 rowsHtml = `<tr><th>Nama Bidang</th><th>Luas (m²)</th><th>Ru</th><th>Hektar</th><th>Jumlah Titik</th></tr>` +
                     subPolys.map((sp, i) => {
                         const a = shoelaceArea(sp);
-                        const fName = splitFieldNames[i] || `Bidang ${i + 1}`;
+                        const fName = splitFieldNames[i] !== undefined ? splitFieldNames[i] : `Bidang ${i + 1}`;
                         return `<tr><td>${fName}</td><td>${a.toFixed(2)}</td><td>${(a / 14).toFixed(2)}</td><td>${(a / 10000).toFixed(4)}</td><td>${sp.length}</td></tr>`;
                     }).join('');
             } else {
                 const n = tieNodes.length;
                 rowsHtml = `<tr><th>Sisi</th><th>Panjang (m)</th></tr>` +
-                    tieNodes.map((nd, i) => `<tr><td>${nd.label}–${tieNodes[(i + 1) % n].label}</td><td>${(+nd.length).toFixed(2)} m</td></tr>`).join('');
+                    tieNodes.map((nd, i) => `<tr><td>${nd.label}–${tieNodes[(i + 1) % n].label}</td><td>${Number(nd.length).toFixed(2)}</td></tr>`).join('');
             }
 
             const canvas = document.getElementById(canvasId);
             const imgData = canvas ? canvas.toDataURL('image/png') : '';
-            const win = window.open('', '_blank');
+            const win = window.open('', '_blank', 'width=900,height=700');
             if (!win) {
                 showToast('Popup diblokir browser. Izinkan popup untuk Export PDF.');
                 return;
             }
-            win.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${title} - ${name}</title>
-                <style>
-                    body { font-family: Arial, sans-serif; color: #0f172a; padding: 24px; }
-                    h1 { margin: 0 0 4px; font-size: 20px; color: #047857; }
-                    p.meta { margin: 0 0 16px; font-size: 12px; color: #64748b; }
-                    .summary { display: flex; gap: 16px; margin-bottom: 16px; font-size: 13px; background: #f1f5f9; padding: 10px 14px; border-radius: 8px; }
-                    img { width: 100%; max-height: 400px; object-fit: contain; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 16px; background: #f8fafc; }
-                    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-                    th, td { border: 1px solid #cbd5e1; padding: 6px 10px; text-align: left; }
-                    th { background: #ecfdf5; color: #065f46; }
-                </style></head><body>
-                <h1>${title}: ${name}</h1>
-                <p class="meta">Dicetak dari GeoUkur Pro &bull; ${dateStr}</p>
-                <div class="summary">
-                    <div><strong>Total Luas:</strong> ${currentAreaM2.toFixed(2)} m²</div>
-                    <div><strong>Ru / Tumbak:</strong> ${(currentAreaM2 / 14).toFixed(2)} Ru</div>
-                    <div><strong>Hektar:</strong> ${(currentAreaM2 / 10000).toFixed(4)} ha</div>
-                </div>
-                ${imgData ? `<img src="${imgData}" alt="Sketsa">` : ''}
-                <table>${rowsHtml}</table>
-                <script>window.onload = function(){ window.print(); };<\/script>
-            </body></html>`);
+            win.document.write(`
+                <!DOCTYPE html>
+                <html lang="id">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>${title} - ${name}</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; padding: 24px; color: #1e293b; }
+                        h1 { margin: 0 0 4px; font-size: 20px; color: #065f46; }
+                        p.meta { margin: 0 0 16px; font-size: 12px; color: #64748b; }
+                        img { max-width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 16px; }
+                        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+                        th, td { border: 1px solid #cbd5e1; padding: 6px 10px; text-align: left; }
+                        th { background: #ecfdf5; color: #065f46; }
+                    </style>
+                </head>
+                <body>
+                    <h1>${title}: ${name}</h1>
+                    <p class="meta">Tanggal: ${dateStr} | Total Luas: ${currentAreaM2.toFixed(2)} m² (${(currentAreaM2 / 14).toFixed(2)} Ru / ${(currentAreaM2 / 10000).toFixed(4)} ha)</p>
+                    ${imgData ? `<img src="${imgData}" alt="Sketsa">` : ''}
+                    <table>${rowsHtml}</table>
+                    <script>window.onload = function() { window.print(); };<\/script>
+                </body>
+                </html>
+            `);
             win.document.close();
         }
 
@@ -2015,25 +2587,22 @@
             const modal = document.getElementById('project-modal');
             const listEl = document.getElementById('saved-projects-list');
             const projects = getSavedProjects();
-            listEl.innerHTML = '';
+            if (!listEl || !modal) return;
             if (projects.length === 0) {
-                listEl.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">Belum ada project tersimpan.</p>';
+                listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Belum ada project tersimpan.</p>`;
             } else {
-                projects.forEach((p, idx) => {
-                    const row = document.createElement('div');
-                    row.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2';
-                    row.innerHTML = `
+                listEl.innerHTML = projects.map((p, idx) => `
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                         <div class="min-w-0">
                             <p class="text-xs font-bold text-slate-800 truncate">${p.name}</p>
                             <p class="text-[10px] text-slate-500">${(p.areaM2 || 0).toFixed(2)} m² &bull; ${p.updatedAt || ''}</p>
                         </div>
-                        <div class="flex items-center gap-1.5">
-                            <button onclick="loadProject(${idx})" class="text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg">Buka</button>
-                            <button onclick="deleteProject(${idx})" class="text-rose-500 hover:text-rose-700 text-sm font-bold px-1">&times;</button>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button onclick="loadProject(${idx})" class="text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg transition">Buka</button>
+                            <button onclick="deleteProject(${idx})" class="text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 px-2 py-1 rounded-lg transition">Hapus</button>
                         </div>
-                    `;
-                    listEl.appendChild(row);
-                });
+                    </div>
+                `).join('');
             }
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -2190,6 +2759,9 @@
         }
 
         function getSplitPointCoord(poly, ptObj) {
+            if (ptObj && ptObj.isFree) {
+                return { x: Number(ptObj.x) || 0, y: Number(ptObj.y) || 0 };
+            }
             if (ptObj.onLineId !== undefined && ptObj.onLineId !== null) {
                 const ln = splitLines.find(l => l.id === ptObj.onLineId);
                 if (ln) {
@@ -2284,7 +2856,9 @@
             if (customList) {
                 customList.innerHTML = splitCustomPoints.map((cp, idx) => {
                     let lbl = '-';
-                    if (cp.onLineId !== undefined && cp.onLineId !== null) {
+                    if (cp.isFree) {
+                        lbl = 'Bebas (dalam bidang)';
+                    } else if (cp.onLineId !== undefined && cp.onLineId !== null) {
                         const ln = splitLines.find(l => l.id === cp.onLineId);
                         lbl = ln ? `Potong ${ln.label}` : 'Garis Potong';
                     } else {
@@ -2292,13 +2866,16 @@
                         const p2 = poly[(cp.edgeIdx + 1) % n];
                         lbl = p1 && p2 ? `${p1.label}–${p2.label}` : '-';
                     }
+                    const inputHtml = cp.isFree
+                        ? `<span class="text-[10px] text-slate-400 italic">Geser</span>`
+                        : `<input type="number" step="0.01" min="0.01" value="${cp.dist.toFixed(2)}"
+                                onchange="updateSplitCustomPointDist(${idx}, parseFloat(this.value))"
+                                class="w-16 px-1.5 py-0.5 text-[11px] font-semibold rounded border border-slate-300 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                            <span class="text-[10px] text-slate-400">m</span>`;
                     return `<div class="flex items-center justify-between gap-1.5 bg-white px-2 py-1 rounded border border-slate-200 text-[11px]">
                         <span class="truncate"><strong class="text-blue-700">${cp.label}</strong> di ${lbl}</span>
                         <div class="flex items-center gap-1 shrink-0">
-                            <input type="number" step="0.01" min="0.01" value="${cp.dist.toFixed(2)}"
-                                onchange="updateSplitCustomPointDist(${idx}, parseFloat(this.value))"
-                                class="w-16 px-1.5 py-0.5 text-[11px] font-semibold rounded border border-slate-300 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-blue-500">
-                            <span class="text-[10px] text-slate-400">m</span>
+                            ${inputHtml}
                             <button onclick="removeSplitEdgePoint(${idx})" class="text-rose-500 font-bold pl-0.5">&times;</button>
                         </div>
                     </div>`;
@@ -2386,10 +2963,35 @@
                 showToast('Pecahan sedang terkunci. Buka kunci terlebih dahulu.');
                 return;
             }
-            const removed = splitCustomPoints.splice(idx, 1)[0];
-            if (removed) {
-                splitLines = splitLines.filter(l => l.fromKey !== `c:${removed.id}` && l.toKey !== `c:${removed.id}`);
+            const poly = getBasePolygonForSplit();
+            syncSplitLineEndpoints(poly);
+            const removed = splitCustomPoints[idx];
+            if (!removed) return;
+
+            // Cari garis potong yang akan terhapus karena terhubung langsung dengan titik ini
+            const removedKey = `c:${removed.id}`;
+            const removedLineIds = splitLines
+                .filter(l => l.fromKey === removedKey || l.toKey === removedKey)
+                .map(l => l.id);
+
+            // Patenkan semua titik turunan yang menempel pada garis yang akan terhapus
+            // menjadi titik bebas di koordinat terakhirnya agar tidak jatuh ke (0,0)!
+            if (removedLineIds.length > 0) {
+                splitCustomPoints.forEach(cp => {
+                    if (cp.id !== removed.id && cp.onLineId !== null && cp.onLineId !== undefined && removedLineIds.includes(cp.onLineId)) {
+                        const pos = getSplitPointCoord(poly, cp);
+                        cp.isFree = true;
+                        cp.x = pos.x;
+                        cp.y = pos.y;
+                        cp.onLineId = null;
+                        cp.edgeIdx = -1;
+                    }
+                });
             }
+
+            splitCustomPoints.splice(idx, 1);
+            splitLines = splitLines.filter(l => l.fromKey !== removedKey && l.toKey !== removedKey);
+            showToast(`Titik ${removed.label} dihapus dengan aman.`);
             refreshSplitUI();
         }
 
@@ -2678,6 +3280,7 @@
             canvas.height = rect.height || 360;
             const ctx = canvas.getContext('2d');
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+            splitLabelHitboxes = [];
             if (!poly || poly.length < 3) return;
 
             const xs = poly.map(p => p.x);
@@ -2692,10 +3295,10 @@
             const midX = (minX + maxX) / 2;
             const midY = (minY + maxY) / 2;
 
-            const toX = x => canvas.width / 2 + (x - midX) * scale;
-            const toY = y => canvas.height / 2 - (y - midY) * scale;
-            const fromX = cx => midX + (cx - canvas.width / 2) / scale;
-            const fromY = cy => midY - (cy - canvas.height / 2) / scale;
+            const toX = x => canvas.width / 2 + splitPan.x + (x - midX) * scale;
+            const toY = y => canvas.height / 2 + splitPan.y - (y - midY) * scale;
+            const fromX = cx => midX + (cx - canvas.width / 2 - splitPan.x) / scale;
+            const fromY = cy => midY - (cy - canvas.height / 2 - splitPan.y) / scale;
             splitTransform = { toX, toY, fromX, fromY, poly };
 
             // Gambar Polygon Induk
@@ -2711,38 +3314,85 @@
             ctx.fill();
             ctx.stroke();
 
-            // Helper untuk menggambar kapsul label jarak (meter)
-            const drawDistBadge = (pA, pB, bg, border, textColor) => {
+            // Helper untuk menggambar kapsul label jarak mengikuti arah garis + leader line jika sempit
+            const drawDistBadge = (pA, pB, bg, border, textColor, hitboxMeta) => {
                 const dist = Math.hypot(pB.x - pA.x, pB.y - pA.y);
                 if (dist < 0.05) return;
-                const mx = (toX(pA.x) + toX(pB.x)) / 2;
-                const my = (toY(pA.y) + toY(pB.y)) / 2;
+                const x1 = toX(pA.x), y1 = toY(pA.y);
+                const x2 = toX(pB.x), y2 = toY(pB.y);
+                const dx = x2 - x1, dy = y2 - y1;
+                const segPxLen = Math.hypot(dx, dy);
+                let angle = Math.atan2(dy, dx);
+                if (angle > Math.PI / 2 || angle < -Math.PI / 2) angle += Math.PI;
+
+                const mx = (x1 + x2) / 2;
+                const my = (y1 + y2) / 2;
                 const lbl = `${dist.toFixed(2)} m`;
                 ctx.font = '600 10px Inter, sans-serif';
                 const tw = ctx.measureText(lbl).width + 10;
+                const th = 16;
+
+                let lx = mx, ly = my;
+                const isTight = segPxLen < tw + 10;
+                if (isTight) {
+                    const nx = -(dy / (segPxLen || 1));
+                    const ny = dx / (segPxLen || 1);
+                    lx = mx + nx * 20;
+                    ly = my + ny * 20;
+                    ctx.save();
+                    ctx.strokeStyle = border;
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([2, 2]);
+                    ctx.beginPath();
+                    ctx.moveTo(mx, my);
+                    ctx.lineTo(lx, ly);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                ctx.save();
+                ctx.translate(lx, ly);
+                if (!isTight) ctx.rotate(angle);
                 ctx.fillStyle = bg;
                 ctx.strokeStyle = border;
                 ctx.lineWidth = 1;
                 ctx.beginPath();
-                ctx.roundRect(mx - tw / 2, my - 8, tw, 16, 8);
+                ctx.roundRect(-tw / 2, -th / 2, tw, th, 8);
                 ctx.fill();
                 ctx.stroke();
                 ctx.fillStyle = textColor;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(lbl, mx, my);
+                ctx.fillText(lbl, 0, 0);
+                ctx.restore();
+
+                if (hitboxMeta) {
+                    splitLabelHitboxes.push({
+                        cx: lx,
+                        cy: ly,
+                        w: tw + 12,
+                        h: th + 10,
+                        angle: isTight ? 0 : angle,
+                        meta: hitboxMeta
+                    });
+                }
             };
 
-            // Gambar Label Jarak di Setiap Segmen Sisi Luar (terpecah oleh titik baru di sisi tsb)
+            // Gambar Label Jarak di Setiap Segmen Sisi Luar (bisa diklik untuk geser titik baru!)
             for (let i = 0; i < poly.length; i++) {
                 const pStart = poly[i];
                 const pEnd = poly[(i + 1) % poly.length];
                 const onEdge = splitCustomPoints
                     .filter(cp => (cp.onLineId === null || cp.onLineId === undefined) && cp.edgeIdx === i)
                     .sort((a, b) => a.dist - b.dist);
-                const chain = [pStart, ...onEdge.map(cp => getSplitPointCoord(poly, cp)), pEnd];
+                const chain = [{ pt: pStart, cp: null }, ...onEdge.map(cp => ({ pt: getSplitPointCoord(poly, cp), cp })), { pt: pEnd, cp: null }];
                 for (let j = 0; j < chain.length - 1; j++) {
-                    drawDistBadge(chain[j], chain[j + 1], 'rgba(255,255,255,0.94)', '#cbd5e1', '#0f172a');
+                    const segDist = Math.hypot(chain[j + 1].pt.x - chain[j].pt.x, chain[j + 1].pt.y - chain[j].pt.y);
+                    const targetCp = chain[j + 1].cp || chain[j].cp;
+                    const meta = (!isSplitLocked && targetCp)
+                        ? { mode: 'splitSeg', cpId: targetCp.id, anchorStart: chain[j].pt, isNext: !!chain[j + 1].cp, label: `Segmen`, value: segDist }
+                        : null;
+                    drawDistBadge(chain[j].pt, chain[j + 1].pt, 'rgba(255,255,255,0.94)', '#cbd5e1', '#0f172a', meta);
                 }
             }
 
@@ -2767,33 +3417,28 @@
                 const onLine = splitCustomPoints
                     .filter(cp => cp.onLineId === ln.id)
                     .sort((a, b) => a.dist - b.dist);
-                const chain = [ln.p1, ...onLine.map(cp => getSplitPointCoord(poly, cp)), ln.p2];
+                const chain = [{ pt: ln.p1, cp: null }, ...onLine.map(cp => ({ pt: getSplitPointCoord(poly, cp), cp })), { pt: ln.p2, cp: null }];
                 for (let j = 0; j < chain.length - 1; j++) {
+                    const segDist = Math.hypot(chain[j + 1].pt.x - chain[j].pt.x, chain[j + 1].pt.y - chain[j].pt.y);
+                    const targetCp = chain[j + 1].cp || chain[j].cp;
+                    const meta = (!isSplitLocked && targetCp)
+                        ? { mode: 'splitSeg', cpId: targetCp.id, anchorStart: ln.p1, isNext: !!chain[j + 1].cp, label: `Potong ${ln.label}`, value: segDist }
+                        : null;
                     drawDistBadge(
-                        chain[j],
-                        chain[j + 1],
-                        isSplitLocked ? 'rgba(255,255,255,0.94)' : 'rgba(245,243,255,0.95)',
-                        isSplitLocked ? '#cbd5e1' : '#c4b5fd',
-                        isSplitLocked ? '#0f172a' : '#6d28d9'
+                        chain[j].pt,
+                        chain[j + 1].pt,
+                        isSplitLocked ? 'rgba(236, 253, 245, 0.95)' : 'rgba(245, 243, 255, 0.95)',
+                        isSplitLocked ? '#6ee7b7' : '#c4b5fd',
+                        isSplitLocked ? '#065f46' : '#5b21b6',
+                        meta
                     );
                 }
             });
 
-            // Preview titik biru saat kursor melayang di atas garis (siap diklik untuk tambah titik)
-            if (splitHoverSnap && !isSplitLocked) {
-                const hx = toX(splitHoverSnap.x);
-                const hy = toY(splitHoverSnap.y);
-                ctx.fillStyle = 'rgba(37, 99, 235, 0.25)';
-                ctx.beginPath();
-                ctx.arc(hx, hy, 9, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = '#2563eb';
-                ctx.beginPath();
-                ctx.arc(hx, hy, 4, 0, Math.PI * 2);
-                ctx.fill();
-            }
-
-            // Gambar Semua Titik (Patok Asli Hijau, Titik Baru Biru)
+            // Gambar Semua Titik (Patok Asli Hijau, Titik Baru Biru) dengan anti-tumpang tindih
+            const polyCx = poly.reduce((s, p) => s + p.x, 0) / poly.length;
+            const polyCy = poly.reduce((s, p) => s + p.y, 0) / poly.length;
+            const placedLabels = [];
             (allVerts || []).forEach(v => {
                 const cx = toX(v.x);
                 const cy = toY(v.y);
@@ -2811,28 +3456,75 @@
                 ctx.arc(cx, cy, v.isCustom ? (isCustomHover ? 7 : 5.5) : 4.5, 0, Math.PI * 2);
                 ctx.fill();
 
+                const dx = v.x - polyCx;
+                const dy = v.y - polyCy;
+                const dLen = Math.hypot(dx, dy) || 1;
+                let lx = cx + (dx / dLen) * 16;
+                let ly = cy - (dy / dLen) * 16;
+                for (let a = 0; a < 4; a++) {
+                    const hit = placedLabels.some(pl => Math.hypot(pl.x - lx, pl.y - ly) < 16);
+                    if (!hit) break;
+                    ly -= 13;
+                }
+                placedLabels.push({ x: lx, y: ly });
+
                 ctx.fillStyle = v.isCustom ? '#1d4ed8' : '#1e293b';
                 ctx.font = 'bold 11px Inter, sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(v.label, cx, cy - 12);
+                ctx.fillText(v.label, lx, ly);
             });
 
-            // Gambar Nama Bidang di Tengah Setiap Potongan Poligon (jika diaktifkan)
+            // Gambar Nama Bidang (bisa ditarik manual & otomatis geser ke luar jika sempit)
+            splitFieldLabelHitboxes = [];
             if (showSplitFieldNames && splitLines.length > 0) {
                 const subPolys = computeSplitPolygons(poly);
+                const polyCenterX = poly.reduce((s, p) => s + p.x, 0) / poly.length;
+                const polyCenterY = poly.reduce((s, p) => s + p.y, 0) / poly.length;
+
                 subPolys.forEach((sp, i) => {
                     if (sp.length < 3) return;
                     const cx = sp.reduce((s, p) => s + p.x, 0) / sp.length;
                     const cy = sp.reduce((s, p) => s + p.y, 0) / sp.length;
+                    const sxs = sp.map(p => toX(p.x));
+                    const sys = sp.map(p => toY(p.y));
+                    const boxW = Math.max(...sxs) - Math.min(...sxs);
+                    const boxH = Math.max(...sys) - Math.min(...sys);
+
                     const fName = splitFieldNames[i] !== undefined ? splitFieldNames[i] : `Bidang ${i + 1}`;
-                    const sx = toX(cx);
-                    const sy = toY(cy);
                     ctx.font = 'bold 11px Inter, sans-serif';
                     const tw = ctx.measureText(fName).width + 12;
-                    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+                    const anchorX = toX(cx);
+                    const anchorY = toY(cy);
+                    let sx = anchorX;
+                    let sy = anchorY;
+                    const manualOff = splitFieldLabelOffsets[i];
+                    if (manualOff) {
+                        sx = anchorX + manualOff.dx;
+                        sy = anchorY + manualOff.dy;
+                    } else if (boxW < tw + 6 || boxH < 24) {
+                        const dx = cx - polyCenterX;
+                        const dy = cy - polyCenterY;
+                        const len = Math.hypot(dx, dy) || 1;
+                        sx = anchorX + (dx / len) * 42;
+                        sy = anchorY - (dy / len) * 42;
+                    }
+
+                    if (Math.hypot(sx - anchorX, sy - anchorY) > 12) {
+                        ctx.save();
+                        ctx.strokeStyle = '#10b981';
+                        ctx.lineWidth = 1;
+                        ctx.setLineDash([2, 2]);
+                        ctx.beginPath();
+                        ctx.moveTo(anchorX, anchorY);
+                        ctx.lineTo(sx, sy);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+
+                    ctx.fillStyle = dragSplitFieldLabelIdx === i ? 'rgba(209, 250, 229, 0.96)' : 'rgba(255, 255, 255, 0.92)';
                     ctx.strokeStyle = '#10b981';
-                    ctx.lineWidth = 1;
+                    ctx.lineWidth = dragSplitFieldLabelIdx === i ? 1.8 : 1;
                     ctx.beginPath();
                     ctx.roundRect(sx - tw / 2, sy - 9, tw, 18, 9);
                     ctx.fill();
@@ -2841,8 +3533,67 @@
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
                     ctx.fillText(fName, sx, sy);
+
+                    splitFieldLabelHitboxes.push({ idx: i, x: sx, y: sy, w: tw, h: 20, anchorX, anchorY });
                 });
             }
+        }
+
+        // === INLINE EDIT PANJANG GARIS (KLIK ANGKA METER DI PREVIEW) ===
+        function openInlineLengthEdit(meta, clientX, clientY) {
+            activeInlineEdit = meta;
+            const pop = document.getElementById('inline-len-popover');
+            const lbl = document.getElementById('inline-len-label');
+            const inp = document.getElementById('inline-len-input');
+            if (!pop || !lbl || !inp) return;
+            lbl.textContent = meta.label || 'Panjang';
+            inp.value = Number(meta.value || 0).toFixed(2);
+            pop.style.left = `${Math.min(window.innerWidth - 220, Math.max(12, clientX - 80))}px`;
+            pop.style.top = `${Math.min(window.innerHeight - 60, Math.max(12, clientY - 46))}px`;
+            pop.classList.remove('hidden');
+            setTimeout(() => { inp.focus(); inp.select(); }, 20);
+        }
+
+        function closeInlineLengthEdit() {
+            activeInlineEdit = null;
+            const pop = document.getElementById('inline-len-popover');
+            if (pop) pop.classList.add('hidden');
+        }
+
+        function applyInlineLengthEdit() {
+            if (!activeInlineEdit) return;
+            const val = parseFloat(document.getElementById('inline-len-input').value);
+            if (isNaN(val) || val <= 0) {
+                showToast('Masukkan panjang meter yang valid (> 0).');
+                return;
+            }
+            if (activeInlineEdit.mode === 'manualEdge') {
+                const idx = activeInlineEdit.edgeIdx;
+                if (tieNodes[idx]) {
+                    tieNodes[idx].length = +val.toFixed(2);
+                    renderTieLines();
+                    recalculateManual();
+                    showToast(`Sisi ${activeInlineEdit.label} diubah ke ${val.toFixed(2)} m!`);
+                }
+            } else if (activeInlineEdit.mode === 'manualConstraint') {
+                const c = constraints[activeInlineEdit.constraintIdx];
+                if (c) {
+                    c[activeInlineEdit.field] = +val.toFixed(2);
+                    renderConstraints();
+                    recalculateManual();
+                    showToast(`${activeInlineEdit.label} diubah ke ${val.toFixed(2)} m!`);
+                }
+            } else if (activeInlineEdit.mode === 'splitSeg') {
+                const cpIdx = splitCustomPoints.findIndex(p => p.id === activeInlineEdit.cpId);
+                if (cpIdx !== -1) {
+                    const cp = splitCustomPoints[cpIdx];
+                    const delta = val - activeInlineEdit.value;
+                    const newDist = activeInlineEdit.isNext ? (cp.dist + delta) : (cp.dist - delta);
+                    updateSplitCustomPointDist(cpIdx, newDist);
+                    showToast(`Panjang segmen diperbarui ke ${val.toFixed(2)} m!`);
+                }
+            }
+            closeInlineLengthEdit();
         }
 
         function getCanvasPointerPos(canvas, e) {
@@ -2872,11 +3623,13 @@
         function resetZoom(which) {
             if (which === 'sketch') {
                 sketchZoom = 1;
+                sketchPan = { x: 0, y: 0 };
                 const lbl = document.getElementById('sketch-zoom-label');
                 if (lbl) lbl.textContent = '100%';
                 recalculateManual();
             } else {
                 splitZoom = 1;
+                splitPan = { x: 0, y: 0 };
                 const lbl = document.getElementById('split-zoom-label');
                 if (lbl) lbl.textContent = '100%';
                 refreshSplitUI();
@@ -2914,12 +3667,42 @@
         }
 
         function bindCanvasDragEvents() {
-            // 1. Drag & Drop Titik Patok di Kanvas Ukur Manual (sketchCanvas)
+            // Listener tombol Enter pada popover inline edit
+            const inlineInp = document.getElementById('inline-len-input');
+            if (inlineInp) {
+                inlineInp.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') applyInlineLengthEdit();
+                    if (e.key === 'Escape') closeInlineLengthEdit();
+                });
+            }
+
+            // 1. Drag & Drop Titik Patok + Pinch-Zoom + Inline Edit di Kanvas Ukur Manual (sketchCanvas)
             const sketchCanvas = document.getElementById('sketchCanvas');
             if (sketchCanvas) {
                 const startSketchDrag = (e) => {
+                    if (e.touches && e.touches.length === 2) {
+                        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                        pinchState = { active: true, startDist: d, startZoom: sketchZoom, which: 'sketch' };
+                        if (e.cancelable) e.preventDefault();
+                        return;
+                    }
                     if (isSketchLocked || !sketchTransform || !sketchTransform.pts) return;
                     const pos = getCanvasPointerPos(sketchCanvas, e);
+                    // Cek klik angka meter untuk inline edit (pilih hitbox terdekat, prioritas label paling atas)
+                    let hitLabel = null;
+                    let bestLabelDist = Infinity;
+                    for (let i = sketchLabelHitboxes.length - 1; i >= 0; i--) {
+                        const h = sketchLabelHitboxes[i];
+                        const d = Math.hypot(pos.x - h.cx, pos.y - h.cy);
+                        if (d <= h.r && d < bestLabelDist) {
+                            bestLabelDist = d;
+                            hitLabel = h;
+                        }
+                    }
+                    if (hitLabel && !e.touches) {
+                        openInlineLengthEdit(hitLabel.meta, e.clientX, e.clientY);
+                        return;
+                    }
                     let found = -1;
                     let bestDist = 18;
                     sketchTransform.pts.forEach((p, idx) => {
@@ -2930,10 +3713,33 @@
                         dragSketchIdx = found;
                         sketchCanvas.style.cursor = 'grabbing';
                         if (e.cancelable) e.preventDefault();
+                    } else {
+                        isPanningSketch = true;
+                        panStart = { x: pos.x, y: pos.y, origX: sketchPan.x, origY: sketchPan.y };
+                        sketchCanvas.style.cursor = 'grabbing';
+                        if (e.cancelable) e.preventDefault();
                     }
                 };
 
                 const moveSketchDrag = (e) => {
+                    if (pinchState.active && pinchState.which === 'sketch' && e.touches && e.touches.length === 2) {
+                        if (e.cancelable) e.preventDefault();
+                        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                        const ratio = d / (pinchState.startDist || 1);
+                        sketchZoom = Math.max(0.5, Math.min(4, +(pinchState.startZoom * ratio).toFixed(2)));
+                        const lbl = document.getElementById('sketch-zoom-label');
+                        if (lbl) lbl.textContent = `${Math.round(sketchZoom * 100)}%`;
+                        recalculateManual();
+                        return;
+                    }
+                    if (isPanningSketch) {
+                        const pos = getCanvasPointerPos(sketchCanvas, e);
+                        sketchPan.x = panStart.origX + (pos.x - panStart.x);
+                        sketchPan.y = panStart.origY + (pos.y - panStart.y);
+                        if (e.cancelable) e.preventDefault();
+                        recalculateManual();
+                        return;
+                    }
                     if (isSketchLocked || !sketchTransform || !sketchTransform.pts) return;
                     const pos = getCanvasPointerPos(sketchCanvas, e);
                     if (dragSketchIdx !== -1) {
@@ -2980,10 +3786,14 @@
                 };
 
                 const endSketchDrag = () => {
+                    pinchState.active = false;
+                    isPanningSketch = false;
                     if (dragSketchIdx !== -1) {
                         dragSketchIdx = -1;
                         sketchCanvas.style.cursor = hoverSketchIdx !== -1 ? 'grab' : 'default';
                         recalculateManual();
+                    } else {
+                        sketchCanvas.style.cursor = 'default';
                     }
                 };
 
@@ -2997,6 +3807,47 @@
                     e.preventDefault();
                     adjustZoom('sketch', e.deltaY < 0 ? 0.15 : -0.15);
                 }, { passive: false });
+                sketchCanvas.addEventListener('dblclick', (e) => {
+                    if (isSketchLocked || !sketchTransform) return;
+                    const pos = getCanvasPointerPos(sketchCanvas, e);
+                    const wx = +sketchTransform.fromX(pos.x).toFixed(2);
+                    const wy = +sketchTransform.fromY(pos.y).toFixed(2);
+                    const pts = sketchTransform.pts || [];
+                    // Cari sisi terdekat agar titik baru disisipkan berurutan (bukan selalu di akhir)
+                    let bestEdgeIdx = pts.length - 1;
+                    let bestDist = Infinity;
+                    for (let i = 0; i < pts.length; i++) {
+                        const p1 = pts[i];
+                        const p2 = pts[(i + 1) % pts.length];
+                        const dx = p2.x - p1.x, dy = p2.y - p1.y;
+                        const lenSq = dx * dx + dy * dy || 1;
+                        const t = Math.max(0, Math.min(1, ((wx - p1.x) * dx + (wy - p1.y) * dy) / lenSq));
+                        const px = p1.x + t * dx, py = p1.y + t * dy;
+                        const d = Math.hypot(wx - px, wy - py);
+                        if (d < bestDist) { bestDist = d; bestEdgeIdx = i; }
+                    }
+                    const insertIdx = bestEdgeIdx + 1;
+                    if (manualSubMode === 'xy') {
+                        coords.splice(insertIdx, 0, { label: '', x: wx, y: wy });
+                        coords.forEach((c, i) => c.label = String.fromCharCode(65 + (i % 26)));
+                        renderCoords();
+                    } else {
+                        const pPrev = pts[bestEdgeIdx] || { x: 0, y: 0 };
+                        const pNext = pts[(bestEdgeIdx + 1) % pts.length] || { x: wx, y: wy };
+                        const lenPrevToNew = +Math.max(0.5, Math.hypot(wx - pPrev.x, wy - pPrev.y)).toFixed(2);
+                        const lenNewToNext = +Math.max(0.5, Math.hypot(pNext.x - wx, pNext.y - wy)).toFixed(2);
+                        if (tieNodes[bestEdgeIdx]) tieNodes[bestEdgeIdx].length = lenPrevToNew;
+                        tieNodes.splice(insertIdx, 0, { label: '', length: lenNewToNext });
+                        if (manualSeedPts && manualSeedPts.length === pts.length) {
+                            manualSeedPts.splice(insertIdx, 0, { x: wx, y: wy });
+                        }
+                        relabelNodes();
+                        renderTieLines();
+                        renderConstraints();
+                    }
+                    recalculateManual();
+                    showToast('Titik baru disisipkan & diurutkan ulang!');
+                });
             }
 
             // 2. Drag & Drop Titik Baru di Kanvas Pecah Bidang (splitCanvas) - Terkunci pada Garis Sisi / Garis Potong + Klik Garis
@@ -3057,8 +3908,55 @@
                 };
 
                 const startSplitDrag = (e) => {
-                    if (isSplitLocked || !splitTransform || !splitTransform.poly) return;
+                    if (e.touches && e.touches.length === 2) {
+                        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                        pinchState = { active: true, startDist: d, startZoom: splitZoom, which: 'split' };
+                        if (e.cancelable) e.preventDefault();
+                        return;
+                    }
+                    if (!splitTransform || !splitTransform.poly) return;
                     const pos = getCanvasPointerPos(splitCanvas, e);
+                    // 1. Cek tarik bebas nama bidang (aktif termasuk saat layar penuh)
+                    for (let i = splitFieldLabelHitboxes.length - 1; i >= 0; i--) {
+                        const h = splitFieldLabelHitboxes[i];
+                        if (Math.abs(pos.x - h.x) <= h.w / 2 + 6 && Math.abs(pos.y - h.y) <= h.h / 2 + 6) {
+                            const orig = splitFieldLabelOffsets[h.idx] || { dx: h.x - h.anchorX, dy: h.y - h.anchorY };
+                            dragSplitFieldLabelIdx = h.idx;
+                            dragSplitFieldLabelStart = { x: pos.x, y: pos.y, origDx: orig.dx, origDy: orig.dy };
+                            splitCanvas.style.cursor = 'grabbing';
+                            if (e.cancelable) e.preventDefault();
+                            return;
+                        }
+                    }
+                    if (isSplitLocked) return;
+                    // 2. Cek klik/tap angka meter untuk edit panjang segmen langsung (hitbox kotak presisi + rotasi, aktif di HP & desktop)
+                    let hitLabel = null;
+                    let bestSplitLabelDist = Infinity;
+                    for (let i = splitLabelHitboxes.length - 1; i >= 0; i--) {
+                        const h = splitLabelHitboxes[i];
+                        const dx = pos.x - h.cx;
+                        const dy = pos.y - h.cy;
+                        const cos = Math.cos(-(h.angle || 0));
+                        const sin = Math.sin(-(h.angle || 0));
+                        const localX = dx * cos - dy * sin;
+                        const localY = dx * sin + dy * cos;
+                        const halfW = (h.w || 32) / 2;
+                        const halfH = (h.h || 24) / 2;
+                        if (Math.abs(localX) <= halfW && Math.abs(localY) <= halfH) {
+                            const d = Math.hypot(dx, dy);
+                            if (d < bestSplitLabelDist) {
+                                bestSplitLabelDist = d;
+                                hitLabel = h;
+                            }
+                        }
+                    }
+                    if (hitLabel) {
+                        const clientX = (e.touches && e.touches.length > 0) ? e.touches[0].clientX : e.clientX;
+                        const clientY = (e.touches && e.touches.length > 0) ? e.touches[0].clientY : e.clientY;
+                        if (e.cancelable) e.preventDefault();
+                        openInlineLengthEdit(hitLabel.meta, clientX, clientY);
+                        return;
+                    }
                     const poly = splitTransform.poly;
                     let found = -1;
                     let bestDist = 18;
@@ -3087,16 +3985,63 @@
                         });
                         showToast(`Titik ${label} ditambahkan di ${snap.label}!`);
                         refreshSplitUI();
+                        return;
                     }
+                    // Jika klik area kosong, aktifkan geser peta (pan)
+                    isPanningSplit = true;
+                    panStart = { x: pos.x, y: pos.y, origX: splitPan.x, origY: splitPan.y };
+                    splitCanvas.style.cursor = 'grabbing';
+                    if (e.cancelable) e.preventDefault();
                 };
 
                 const moveSplitDrag = (e) => {
+                    if (pinchState.active && pinchState.which === 'split' && e.touches && e.touches.length === 2) {
+                        if (e.cancelable) e.preventDefault();
+                        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                        const ratio = d / (pinchState.startDist || 1);
+                        splitZoom = Math.max(0.5, Math.min(4, +(pinchState.startZoom * ratio).toFixed(2)));
+                        const lbl = document.getElementById('split-zoom-label');
+                        if (lbl) lbl.textContent = `${Math.round(splitZoom * 100)}%`;
+                        refreshSplitUI();
+                        return;
+                    }
+                    if (dragSplitFieldLabelIdx !== -1 && dragSplitFieldLabelStart) {
+                        const pos = getCanvasPointerPos(splitCanvas, e);
+                        splitFieldLabelOffsets[dragSplitFieldLabelIdx] = {
+                            dx: dragSplitFieldLabelStart.origDx + (pos.x - dragSplitFieldLabelStart.x),
+                            dy: dragSplitFieldLabelStart.origDy + (pos.y - dragSplitFieldLabelStart.y)
+                        };
+                        if (e.cancelable) e.preventDefault();
+                        refreshSplitUI();
+                        return;
+                    }
+                    if (isPanningSplit) {
+                        const pos = getCanvasPointerPos(splitCanvas, e);
+                        splitPan.x = panStart.origX + (pos.x - panStart.x);
+                        splitPan.y = panStart.origY + (pos.y - panStart.y);
+                        if (e.cancelable) e.preventDefault();
+                        refreshSplitUI();
+                        return;
+                    }
                     if (isSplitLocked || !splitTransform || !splitTransform.poly) return;
                     const pos = getCanvasPointerPos(splitCanvas, e);
                     const poly = splitTransform.poly;
                     if (dragSplitCustomIdx !== -1) {
                         if (e.cancelable) e.preventDefault();
                         const cp = splitCustomPoints[dragSplitCustomIdx];
+                        const wx = splitTransform.fromX(pos.x);
+                        const wy = splitTransform.fromY(pos.y);
+
+                        // Jika titik bebas, izinkan geser bebas selama masih di dalam area bidang
+                        if (cp.isFree) {
+                            if (pointInPolygon({ x: wx, y: wy }, poly)) {
+                                cp.x = wx;
+                                cp.y = wy;
+                                refreshSplitUI();
+                            }
+                            return;
+                        }
+
                         let p1, p2;
                         if (cp.onLineId !== undefined && cp.onLineId !== null) {
                             const ln = splitLines.find(l => l.id === cp.onLineId);
@@ -3106,9 +4051,6 @@
                             p2 = poly[(cp.edgeIdx + 1) % poly.length];
                         }
                         if (!p1 || !p2) return;
-
-                        const wx = splitTransform.fromX(pos.x);
-                        const wy = splitTransform.fromY(pos.y);
 
                         // Proyeksi titik ke garis (clamped agar tidak bisa keluar dari garis!)
                         const dx = p2.x - p1.x;
@@ -3144,10 +4086,16 @@
                 };
 
                 const endSplitDrag = () => {
+                    pinchState.active = false;
+                    isPanningSplit = false;
+                    dragSplitFieldLabelIdx = -1;
+                    dragSplitFieldLabelStart = null;
                     if (dragSplitCustomIdx !== -1) {
                         dragSplitCustomIdx = -1;
                         splitCanvas.style.cursor = hoverSplitCustomIdx !== -1 ? 'grab' : 'default';
                         refreshSplitUI();
+                    } else {
+                        splitCanvas.style.cursor = 'default';
                     }
                 };
 
@@ -3162,6 +4110,31 @@
                     e.preventDefault();
                     adjustZoom('split', e.deltaY < 0 ? 0.15 : -0.15);
                 }, { passive: false });
+                splitCanvas.addEventListener('dblclick', (e) => {
+                    if (isSplitLocked || !splitTransform || !splitTransform.poly) return;
+                    const pos = getCanvasPointerPos(splitCanvas, e);
+                    const wx = splitTransform.fromX(pos.x);
+                    const wy = splitTransform.fromY(pos.y);
+                    const poly = splitTransform.poly;
+                    if (!pointInPolygon({ x: wx, y: wy }, poly)) {
+                        showToast('Double-click di dalam area bidang untuk menambah titik bebas.');
+                        return;
+                    }
+                    const id = Date.now() + Math.random();
+                    const label = `P${splitCustomPoints.length + 1}`;
+                    splitCustomPoints.push({
+                        id,
+                        label,
+                        isFree: true,
+                        x: wx,
+                        y: wy,
+                        edgeIdx: -1,
+                        onLineId: null,
+                        dist: 0
+                    });
+                    showToast(`Titik bebas ${label} ditambahkan di dalam bidang!`);
+                    refreshSplitUI();
+                });
             }
         }
 
@@ -3171,12 +4144,31 @@
             if (currentTab === 'pecah') refreshSplitUI();
         });
 
+        window.addEventListener('keydown', (e) => {
+            const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+                e.preventDefault();
+                performUndo();
+            } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
+                e.preventDefault();
+                performRedo();
+            }
+        });
+
+        // Catat snapshot Undo secara otomatis setiap kali selesai klik/lepas drag di seluruh modul
+        ['mouseup', 'touchend', 'change'].forEach(ev => {
+            window.addEventListener(ev, () => recordUndoSnapshot(false));
+        });
+
         window.onload = function() {
+            initIndexedDB();
             renderTieLines();
             renderConstraints();
             renderCoords();
             recalculateManual();
             bindCanvasDragEvents();
+            recordUndoSnapshot(true);
         };
     </script>
 </body>
