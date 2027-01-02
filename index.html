@@ -597,7 +597,7 @@
     </main>
 
     <!-- Popover Inline Edit Panjang Garis -->
-    <div id="inline-len-popover" class="hidden fixed z-50 bg-white border border-slate-300 shadow-xl rounded-xl p-2 flex items-center gap-1.5">
+    <div id="inline-len-popover" class="hidden fixed z-[9999] bg-white border border-slate-300 shadow-xl rounded-xl p-2 flex items-center gap-1.5">
         <span id="inline-len-label" class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">Panjang</span>
         <input id="inline-len-input" type="number" step="0.01" min="0.01" class="w-20 px-2 py-1 text-xs font-bold border border-emerald-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
         <button onclick="applyInlineLengthEdit()" class="text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg">OK</button>
@@ -3595,6 +3595,12 @@
             const lbl = document.getElementById('inline-len-label');
             const inp = document.getElementById('inline-len-input');
             if (!pop || !lbl || !inp) return;
+            // Pastikan popover selalu masuk ke top-layer saat mode Layar Penuh aktif (native & fallback)
+            const fsEl = document.fullscreenElement || document.querySelector('.canvas-fullscreen-fallback');
+            const targetParent = fsEl || document.body;
+            if (pop.parentNode !== targetParent) {
+                targetParent.appendChild(pop);
+            }
             lbl.textContent = meta.label || 'Panjang';
             inp.value = Number(meta.value || 0).toFixed(2);
             pop.style.left = `${Math.min(window.innerWidth - 220, Math.max(12, clientX - 80))}px`;
