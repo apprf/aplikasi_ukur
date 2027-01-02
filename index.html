@@ -101,12 +101,17 @@
             border-radius: 0 !important;
             margin: 0 !important;
             height: 100vh !important;
+            height: 100dvh !important;
             width: 100vw !important;
-            overflow: auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
             background: #ffffff !important;
         }
         .canvas-fullscreen-fallback canvas {
-            height: calc(100vh - 150px) !important;
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+            height: auto !important;
         }
     </style>
 </head>
@@ -155,21 +160,6 @@
                     class="text-xs sm:text-sm font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 w-36 sm:w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500">
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
-                <button id="btn-undo" onclick="performUndo()" disabled class="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 px-2 py-1.5 rounded-lg border border-slate-200 transition" title="Undo (Ctrl+Z)">
-                    ↶ Undo
-                </button>
-                <button id="btn-redo" onclick="performRedo()" disabled class="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 px-2 py-1.5 rounded-lg border border-slate-200 transition" title="Redo (Ctrl+Y)">
-                    ↷ Redo
-                </button>
-                <button onclick="newProject()" class="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-200 transition">
-                    + Baru
-                </button>
-                <button onclick="saveProjectLocal()" class="text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1.5 rounded-lg border border-emerald-200 transition">
-                    💾 Simpan
-                </button>
-                <button onclick="openProjectModal()" class="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-200 transition">
-                    📂 Buka
-                </button>
                 <button onclick="exportProjectCSV()" class="text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 px-2.5 py-1.5 rounded-lg border border-blue-200 transition" title="Unduh CSV untuk Google Sheets / Excel">
                     ⬇ Sheet (.csv)
                 </button>
@@ -305,42 +295,61 @@
 
                 <!-- Kolom Sketsa Otomatis -->
                 <div id="sketch-card-container" class="lg:col-span-6 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div class="shrink-0 flex flex-wrap items-center justify-between gap-2 mb-3">
                         <div>
                             <h3 class="font-bold text-slate-800">Visualisasi Sketsa (Meter)</h3>
                             <p class="text-xs text-slate-500">Garis putus-putus merah menandakan garis bantu sudut.</p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <button id="btn-toggle-guides" onclick="toggleAuxGuides()" class="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-full transition">
-                                👁 Sembunyikan Bantu
-                            </button>
-                            <button id="btn-lock-sketch" onclick="toggleLockSketch()" class="text-[11px] font-semibold bg-slate-100 hover:bg-amber-50 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-full transition">
-                                🔓 Kunci Sketsa
-                            </button>
-                            <button onclick="openPlaceOnMapModal()" class="text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-full transition flex items-center gap-1">
-                                📍 Tempel ke Peta
-                            </button>
-                            <span id="closing-error-badge" class="text-[11px] font-medium px-2 py-1 rounded-full bg-slate-100 text-slate-600 hidden">
-                                Selisih tutup: 0.00 m
-                            </span>
-                        </div>
                     </div>
-                    <!-- Toolbar Zoom & Fullscreen Sketsa Manual -->
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-[11px]">
-                        <div class="flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-lg p-0.5">
-                            <button onclick="adjustZoom('sketch', -0.25)" class="px-2 py-0.5 font-bold hover:bg-white rounded transition" title="Perkecil">−</button>
-                            <span id="sketch-zoom-label" class="px-1.5 font-semibold text-slate-700 min-w-[44px] text-center">100%</span>
-                            <button onclick="adjustZoom('sketch', 0.25)" class="px-2 py-0.5 font-bold hover:bg-white rounded transition" title="Perbesar">+</button>
-                            <button onclick="resetZoom('sketch')" class="px-2 py-0.5 text-slate-500 hover:text-emerald-700 hover:bg-white rounded transition" title="Reset Zoom">Reset</button>
-                        </div>
+                    <!-- Baris 1: Sembunyikan Bantu, Kunci Sketsa, Tempel ke Peta, Export PDF (responsif HP & Window) -->
+                    <div class="shrink-0 flex flex-wrap lg:flex-nowrap items-center gap-1 lg:gap-1 mb-2">
+                        <button id="btn-toggle-guides" onclick="toggleAuxGuides()" class="order-1 text-[10px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 px-2 py-1 rounded-full whitespace-nowrap transition">
+                            👁 Sembunyikan Bantu
+                        </button>
+                        <button id="btn-lock-sketch" onclick="toggleLockSketch()" class="order-2 text-[10px] font-semibold bg-slate-100 hover:bg-amber-50 text-slate-700 border border-slate-200 px-2 py-1 rounded-full whitespace-nowrap transition">
+                            🔓 Kunci Sketsa
+                        </button>
+                        <button onclick="openPlaceOnMapModal()" class="order-4 lg:order-3 text-[10px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-1 rounded-full whitespace-nowrap transition flex items-center gap-1">
+                            📍 Tempel ke Peta
+                        </button>
+                        <button onclick="exportPDF('manual')" class="order-3 lg:order-4 text-[10px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2 py-1 rounded-full whitespace-nowrap transition">
+                            📄 Export PDF
+                        </button>
+                    </div>
+                    <!-- Baris 2: Zoom, Layar Penuh, Selisih tutup -->
+                    <div class="shrink-0 flex flex-wrap items-center justify-between gap-1.5 mb-2 text-[10px] sm:text-[11px]">
                         <div class="flex items-center gap-1.5">
-                            <button onclick="exportPDF('manual')" class="px-2.5 py-1 font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg transition">
-                                📄 Export PDF
-                            </button>
-                            <button onclick="toggleCanvasFullscreen('sketch-card-container', 'sketch')" class="px-2.5 py-1 font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-lg transition">
+                            <div class="flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-lg p-0.5">
+                                <button onclick="adjustZoom('sketch', -0.25)" class="px-1.5 sm:px-2 py-0.5 font-bold hover:bg-white rounded transition" title="Perkecil">−</button>
+                                <span id="sketch-zoom-label" class="px-1 font-semibold text-slate-700 min-w-[38px] text-center">100%</span>
+                                <button onclick="adjustZoom('sketch', 0.25)" class="px-1.5 sm:px-2 py-0.5 font-bold hover:bg-white rounded transition" title="Perbesar">+</button>
+                                <button onclick="resetZoom('sketch')" class="px-1.5 py-0.5 text-slate-500 hover:text-emerald-700 hover:bg-white rounded transition" title="Reset Zoom">Reset</button>
+                            </div>
+                            <button onclick="toggleCanvasFullscreen('sketch-card-container', 'sketch')" class="px-2 sm:px-2.5 py-1 font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-lg whitespace-nowrap transition">
                                 ⛶ Layar Penuh
                             </button>
                         </div>
+                        <span id="closing-error-badge" class="text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 whitespace-nowrap hidden">
+                            Selisih tutup: 0.00 m
+                        </span>
+                    </div>
+                    <!-- Baris Bawah: Undo / Redo / Baru / Simpan / Buka (Selalu 1 Baris di HP & Utuh saat Layar Penuh) -->
+                    <div class="shrink-0 flex flex-nowrap items-center gap-1 mb-2 overflow-x-auto pb-0.5">
+                        <button data-undo-btn onclick="performUndo()" disabled class="shrink-0 text-[10px] sm:text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 px-2 py-1 rounded-lg border border-slate-200 whitespace-nowrap transition" title="Undo (Ctrl+Z)">
+                            ↶ Undo
+                        </button>
+                        <button data-redo-btn onclick="performRedo()" disabled class="shrink-0 text-[10px] sm:text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 px-2 py-1 rounded-lg border border-slate-200 whitespace-nowrap transition" title="Redo (Ctrl+Y)">
+                            ↷ Redo
+                        </button>
+                        <button onclick="newProject()" class="shrink-0 text-[10px] sm:text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded-lg border border-slate-200 whitespace-nowrap transition">
+                            + Baru
+                        </button>
+                        <button onclick="saveProjectLocal()" class="shrink-0 text-[10px] sm:text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2 py-1 rounded-lg border border-emerald-200 whitespace-nowrap transition">
+                            💾 Simpan
+                        </button>
+                        <button onclick="openProjectModal()" class="shrink-0 text-[10px] sm:text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded-lg border border-slate-200 whitespace-nowrap transition">
+                            📂 Buka
+                        </button>
                     </div>
                     <canvas id="sketchCanvas"></canvas>
                     <p class="text-[11px] text-slate-400 mt-2">
@@ -372,6 +381,24 @@
                             🗑 Reset
                         </button>
                     </div>
+                </div>
+                <!-- Baris Bawah Lokasi Saya: Undo / Redo / Baru / Simpan / Buka (Selalu 1 Baris di HP) -->
+                <div class="flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5">
+                    <button data-undo-btn onclick="performUndo()" disabled class="shrink-0 text-[10px] sm:text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 px-2 py-1 rounded-lg border border-slate-200 whitespace-nowrap transition" title="Undo (Ctrl+Z)">
+                        ↶ Undo
+                    </button>
+                    <button data-redo-btn onclick="performRedo()" disabled class="shrink-0 text-[10px] sm:text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 px-2 py-1 rounded-lg border border-slate-200 whitespace-nowrap transition" title="Redo (Ctrl+Y)">
+                        ↷ Redo
+                    </button>
+                    <button onclick="newProject()" class="shrink-0 text-[10px] sm:text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded-lg border border-slate-200 whitespace-nowrap transition">
+                        + Baru
+                    </button>
+                    <button onclick="saveProjectLocal()" class="shrink-0 text-[10px] sm:text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2 py-1 rounded-lg border border-emerald-200 whitespace-nowrap transition">
+                        💾 Simpan
+                    </button>
+                    <button onclick="openProjectModal()" class="shrink-0 text-[10px] sm:text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded-lg border border-slate-200 whitespace-nowrap transition">
+                        📂 Buka
+                    </button>
                 </div>
                 <!-- Pilihan Mode Input Titik di Peta Satelit -->
                 <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
@@ -506,42 +533,61 @@
 
                 <!-- Kolom Preview Kanvas & Hasil Luas Pecahan -->
                 <div id="split-card-container" class="lg:col-span-7 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col gap-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="shrink-0 flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h3 class="font-bold text-slate-800">Visualisasi Pecah Bidang</h3>
                             <p class="text-xs text-slate-500">Titik biru adalah titik baru di sisi; garis putus-putus ungu adalah garis potong.</p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <button id="btn-toggle-split-names" onclick="toggleSplitFieldNames()" class="text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-full transition">
-                                🏷 Sembunyikan Nama
-                            </button>
-                            <button id="btn-lock-split" onclick="toggleLockSplit()" class="text-[11px] font-semibold bg-slate-100 hover:bg-amber-50 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-full transition">
-                                🔓 Kunci Pecahan
-                            </button>
-                            <button onclick="openPlaceOnMapModal('pecah')" class="text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-full transition">
-                                📍 Tempel ke Peta
-                            </button>
-                            <span id="split-total-badge" class="text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full">
-                                Total: 0.00 m²
-                            </span>
-                        </div>
                     </div>
-                    <!-- Toolbar Zoom & Fullscreen Pecah Bidang -->
-                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                        <div class="flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-lg p-0.5">
-                            <button onclick="adjustZoom('split', -0.25)" class="px-2 py-0.5 font-bold hover:bg-white rounded transition" title="Perkecil">−</button>
-                            <span id="split-zoom-label" class="px-1.5 font-semibold text-slate-700 min-w-[44px] text-center">100%</span>
-                            <button onclick="adjustZoom('split', 0.25)" class="px-2 py-0.5 font-bold hover:bg-white rounded transition" title="Perbesar">+</button>
-                            <button onclick="resetZoom('split')" class="px-2 py-0.5 text-slate-500 hover:text-emerald-700 hover:bg-white rounded transition" title="Reset Zoom">Reset</button>
-                        </div>
+                    <!-- Baris 1: Sembunyikan Nama, Kunci Pecahan, Tempel ke Peta, Export PDF (responsif HP & Window) -->
+                    <div class="shrink-0 flex flex-wrap items-center gap-1.5">
+                        <button id="btn-toggle-split-names" onclick="toggleSplitFieldNames()" class="order-1 text-[10px] sm:text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2 sm:px-2.5 py-1 rounded-full whitespace-nowrap transition">
+                            🏷 Sembunyikan Nama
+                        </button>
+                        <button id="btn-lock-split" onclick="toggleLockSplit()" class="order-2 text-[10px] sm:text-[11px] font-semibold bg-slate-100 hover:bg-amber-50 text-slate-700 border border-slate-200 px-2 sm:px-2.5 py-1 rounded-full whitespace-nowrap transition">
+                            🔓 Kunci Pecahan
+                        </button>
+                        <button onclick="openPlaceOnMapModal('pecah')" class="order-4 lg:order-3 text-[10px] sm:text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-2 sm:px-2.5 py-1 rounded-full whitespace-nowrap transition">
+                            📍 Tempel ke Peta
+                        </button>
+                        <button onclick="exportPDF('pecah')" class="order-3 lg:order-4 text-[10px] sm:text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2 sm:px-2.5 py-1 rounded-full whitespace-nowrap transition">
+                            📄 Export PDF
+                        </button>
+                    </div>
+                    <!-- Baris 2: Zoom, Layar Penuh, Total Luas -->
+                    <div class="shrink-0 flex flex-wrap items-center justify-between gap-1.5 text-[10px] sm:text-[11px]">
                         <div class="flex items-center gap-1.5">
-                            <button onclick="exportPDF('pecah')" class="px-2.5 py-1 font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg transition">
-                                📄 Export PDF
-                            </button>
-                            <button onclick="toggleCanvasFullscreen('split-card-container', 'split')" class="px-2.5 py-1 font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-lg transition">
+                            <div class="flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-lg p-0.5">
+                                <button onclick="adjustZoom('split', -0.25)" class="px-1.5 sm:px-2 py-0.5 font-bold hover:bg-white rounded transition" title="Perkecil">−</button>
+                                <span id="split-zoom-label" class="px-1 font-semibold text-slate-700 min-w-[38px] text-center">100%</span>
+                                <button onclick="adjustZoom('split', 0.25)" class="px-1.5 sm:px-2 py-0.5 font-bold hover:bg-white rounded transition" title="Perbesar">+</button>
+                                <button onclick="resetZoom('split')" class="px-1.5 py-0.5 text-slate-500 hover:text-emerald-700 hover:bg-white rounded transition" title="Reset Zoom">Reset</button>
+                            </div>
+                            <button onclick="toggleCanvasFullscreen('split-card-container', 'split')" class="px-2 sm:px-2.5 py-1 font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-lg whitespace-nowrap transition">
                                 ⛶ Layar Penuh
                             </button>
                         </div>
+                        <span id="split-total-badge" class="text-[10px] sm:text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full whitespace-nowrap">
+                            Total: 0.00 m²
+                        </span>
+                    </div>
+                    <!-- Baris Bawah: Undo / Redo / Baru / Simpan / Buka (Selalu 1 Baris di HP & Utuh saat Layar Penuh) -->
+                    <div class="shrink-0 flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5">
+                        <button data-undo-btn onclick="performUndo()" disabled class="shrink-0 text-[10px] sm:text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 px-2 py-1 rounded-lg border border-slate-200 whitespace-nowrap transition" title="Undo (Ctrl+Z)">
+                            ↶ Undo
+                        </button>
+                        <button data-redo-btn onclick="performRedo()" disabled class="shrink-0 text-[10px] sm:text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 px-2 py-1 rounded-lg border border-slate-200 whitespace-nowrap transition" title="Redo (Ctrl+Y)">
+                            ↷ Redo
+                        </button>
+                        <button onclick="newProject()" class="shrink-0 text-[10px] sm:text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded-lg border border-slate-200 whitespace-nowrap transition">
+                            + Baru
+                        </button>
+                        <button onclick="saveProjectLocal()" class="shrink-0 text-[10px] sm:text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2 py-1 rounded-lg border border-emerald-200 whitespace-nowrap transition">
+                            💾 Simpan
+                        </button>
+                        <button onclick="openProjectModal()" class="shrink-0 text-[10px] sm:text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded-lg border border-slate-200 whitespace-nowrap transition">
+                            📂 Buka
+                        </button>
                     </div>
                     <canvas id="splitCanvas"></canvas>
                     <div id="split-results-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
@@ -740,16 +786,18 @@
         }
 
         function updateUndoRedoButtons() {
-            const btnU = document.getElementById('btn-undo');
-            const btnR = document.getElementById('btn-redo');
-            if (btnU) {
-                btnU.disabled = undoStack.length <= 1;
-                btnU.title = `Undo (${Math.max(0, undoStack.length - 1)} langkah) - Ctrl+Z`;
-            }
-            if (btnR) {
-                btnR.disabled = redoStack.length === 0;
-                btnR.title = `Redo (${redoStack.length} langkah) - Ctrl+Y`;
-            }
+            const disableUndo = undoStack.length <= 1;
+            const disableRedo = redoStack.length === 0;
+            const undoTitle = `Undo (${Math.max(0, undoStack.length - 1)} langkah) - Ctrl+Z`;
+            const redoTitle = `Redo (${redoStack.length} langkah) - Ctrl+Y`;
+            document.querySelectorAll('[data-undo-btn]').forEach(btn => {
+                btn.disabled = disableUndo;
+                btn.title = undoTitle;
+            });
+            document.querySelectorAll('[data-redo-btn]').forEach(btn => {
+                btn.disabled = disableRedo;
+                btn.title = redoTitle;
+            });
         }
 
         function recordUndoSnapshot(immediate = false) {
@@ -757,59 +805,59 @@
             const run = () => {
                 const snap = createAppSnapshot();
                 if (snap === lastSnapshotStr) return;
+                lastSnapshotStr = snap;
                 undoStack.push(snap);
                 if (undoStack.length > MAX_UNDO) undoStack.shift();
                 redoStack = [];
-                lastSnapshotStr = snap;
                 updateUndoRedoButtons();
             };
-            clearTimeout(snapshotTimer);
-            if (immediate) run();
-            else snapshotTimer = setTimeout(run, 300);
+            if (immediate) {
+                clearTimeout(snapshotTimer);
+                run();
+            } else {
+                clearTimeout(snapshotTimer);
+                snapshotTimer = setTimeout(run, 180);
+            }
         }
 
-        function restoreAppSnapshot(snapStr) {
+        function applyAppSnapshot(snapStr) {
             if (!snapStr) return;
+            isRestoringSnapshot = true;
             try {
-                isRestoringSnapshot = true;
                 const s = JSON.parse(snapStr);
                 if (Array.isArray(s.tieNodes)) tieNodes = s.tieNodes;
                 if (Array.isArray(s.constraints)) constraints = s.constraints;
                 if (Array.isArray(s.coords)) coords = s.coords;
                 if (s.manualSubMode && s.manualSubMode !== manualSubMode) {
-                    manualSubMode = s.manualSubMode;
-                    const subTie = document.getElementById('submode-tieline');
-                    const subXY = document.getElementById('submode-xy');
-                    if (subTie && subXY) {
-                        subTie.classList.toggle('hidden', manualSubMode !== 'tieline');
-                        subXY.classList.toggle('hidden', manualSubMode !== 'xy');
-                    }
+                    toggleManualSubMode();
                 }
                 isSketchLocked = !!s.isSketchLocked;
                 lockedPts = Array.isArray(s.lockedPts) ? s.lockedPts : null;
                 lockedTieSegments = Array.isArray(s.lockedTieSegments) ? s.lockedTieSegments : [];
                 manualSeedPts = Array.isArray(s.manualSeedPts) ? s.manualSeedPts : null;
+                if (typeof s.currentMapRotation === 'number') currentMapRotation = s.currentMapRotation;
                 if (Array.isArray(s.splitCustomPoints)) splitCustomPoints = s.splitCustomPoints;
                 if (Array.isArray(s.splitLines)) splitLines = s.splitLines;
-                splitFieldNames = (s.splitFieldNames && typeof s.splitFieldNames === 'object') ? s.splitFieldNames : {};
+                if (s.splitFieldNames && typeof s.splitFieldNames === 'object') splitFieldNames = s.splitFieldNames;
                 isSplitLocked = !!s.isSplitLocked;
                 if (typeof s.showSplitFieldNames === 'boolean') showSplitFieldNames = s.showSplitFieldNames;
-                if (typeof s.currentMapRotation === 'number') currentMapRotation = s.currentMapRotation;
+
                 if (map && Array.isArray(s.mapPoints)) {
                     clearMap();
                     s.mapPoints.forEach(pt => addMapPoint(L.latLng(pt.lat, pt.lng)));
                 }
+
                 renderTieLines();
                 renderConstraints();
                 renderCoords();
                 recalculateManual();
                 refreshSplitUI();
                 lastSnapshotStr = snapStr;
-                updateUndoRedoButtons();
             } catch (e) {
-                console.error('Gagal memulihkan snapshot:', e);
+                console.error('Gagal memulihkan snapshot Undo/Redo:', e);
             } finally {
                 isRestoringSnapshot = false;
+                updateUndoRedoButtons();
             }
         }
 
@@ -818,7 +866,7 @@
             const current = undoStack.pop();
             redoStack.push(current);
             const prev = undoStack[undoStack.length - 1];
-            restoreAppSnapshot(prev);
+            applyAppSnapshot(prev);
             showToast('Undo berhasil.');
         }
 
@@ -826,61 +874,53 @@
             if (redoStack.length === 0) return;
             const next = redoStack.pop();
             undoStack.push(next);
-            restoreAppSnapshot(next);
+            applyAppSnapshot(next);
             showToast('Redo berhasil.');
         }
 
-        // =========================================================================
-        // INDEXEDDB HELPER (PENYIMPANAN LOKAL KAPASITAS BESAR + MIGRASI OTOMATIS)
-        // =========================================================================
         function initIndexedDB() {
-            return new Promise((resolve) => {
-                if (!window.indexedDB) {
-                    try { savedProjectsCache = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) { savedProjectsCache = []; }
-                    resolve(null);
-                    return;
-                }
+            if (!window.indexedDB) {
+                try {
+                    const legacy = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+                    if (Array.isArray(legacy)) savedProjectsCache = legacy;
+                } catch (e) {}
+                return;
+            }
+            try {
                 const req = indexedDB.open(DB_NAME, 1);
-                req.onupgradeneeded = (e) => {
+                req.onupgradeneeded = function(e) {
                     const db = e.target.result;
                     if (!db.objectStoreNames.contains(DB_STORE)) {
                         db.createObjectStore(DB_STORE, { keyPath: 'name' });
                     }
                 };
-                req.onsuccess = (e) => {
+                req.onsuccess = function(e) {
                     idbInstance = e.target.result;
                     const tx = idbInstance.transaction(DB_STORE, 'readonly');
-                    const store = tx.objectStore(DB_STORE);
-                    const getAllReq = store.getAll();
-                    getAllReq.onsuccess = () => {
-                        const rows = getAllReq.result || [];
-                        if (rows.length > 0) {
-                            savedProjectsCache = rows.sort((a, b) => (b._ts || 0) - (a._ts || 0));
-                            resolve(idbInstance);
-                        } else {
-                            // Migrasi otomatis data lama dari localStorage ke IndexedDB
+                    const getAllReq = tx.objectStore(DB_STORE).getAll();
+                    getAllReq.onsuccess = function() {
+                        const items = Array.isArray(getAllReq.result) ? getAllReq.result : [];
+                        items.sort((a, b) => (b._ts || 0) - (a._ts || 0));
+                        savedProjectsCache = items;
+                        // Migrasi otomatis dari localStorage lama jika IndexedDB masih kosong
+                        if (savedProjectsCache.length === 0) {
                             try {
                                 const legacy = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
                                 if (Array.isArray(legacy) && legacy.length > 0) {
-                                    savedProjectsCache = legacy.map((p, idx) => ({ ...p, _ts: Date.now() - idx }));
-                                    const wtx = idbInstance.transaction(DB_STORE, 'readwrite');
-                                    const wstore = wtx.objectStore(DB_STORE);
-                                    savedProjectsCache.forEach(p => wstore.put(p));
-                                    showToast(`${legacy.length} project lama dimigrasi ke IndexedDB!`);
+                                    savedProjectsCache = legacy;
+                                    legacy.forEach(p => idbPutProject(p));
                                 }
-                            } catch (err) {
-                                savedProjectsCache = [];
-                            }
-                            resolve(idbInstance);
+                            } catch (err) {}
                         }
                     };
-                    getAllReq.onerror = () => resolve(idbInstance);
                 };
-                req.onerror = () => {
-                    try { savedProjectsCache = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) { savedProjectsCache = []; }
-                    resolve(null);
+                req.onerror = function() {
+                    try {
+                        const legacy = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+                        if (Array.isArray(legacy)) savedProjectsCache = legacy;
+                    } catch (err) {}
                 };
-            });
+            } catch (e) {}
         }
 
         function idbPutProject(projectObj) {
