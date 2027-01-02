@@ -3,6 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#047857">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="GeoUkur Pro">
     <title>GeoUkur Pro - Ukur Tanah Presisi</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -122,10 +126,15 @@
                     <p class="text-xs text-emerald-100">Garis Bantu Bebas & Peta Satelit</p>
                 </div>
             </div>
-            <button onclick="copyResult()" class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 transition text-xs font-medium px-3 py-2 rounded-lg border border-emerald-400/50 flex items-center gap-1.5">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
-                Salin Hasil
-            </button>
+            <div class="flex items-center gap-1.5">
+                <button id="btn-install-pwa" onclick="installPWA()" class="hidden bg-amber-400 hover:bg-amber-300 text-slate-900 active:scale-95 transition text-xs font-bold px-2.5 py-2 rounded-lg shadow-sm flex items-center gap-1">
+                    📲 Install
+                </button>
+                <button onclick="copyResult()" class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 transition text-xs font-medium px-3 py-2 rounded-lg border border-emerald-400/50 flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                    Salin Hasil
+                </button>
+            </div>
         </div>
     </header>
 
@@ -3679,6 +3688,49 @@
             // 1. Drag & Drop Titik Patok + Pinch-Zoom + Inline Edit di Kanvas Ukur Manual (sketchCanvas)
             const sketchCanvas = document.getElementById('sketchCanvas');
             if (sketchCanvas) {
+                let lastSketchTap = { time: 0, x: 0, y: 0 };
+
+                const insertManualPointAt = (pos) => {
+                    if (isSketchLocked || !sketchTransform) return;
+                    const wx = +sketchTransform.fromX(pos.x).toFixed(2);
+                    const wy = +sketchTransform.fromY(pos.y).toFixed(2);
+                    const pts = sketchTransform.pts || [];
+                    // Cari sisi terdekat agar titik baru disisipkan berurutan (bukan selalu di akhir)
+                    let bestEdgeIdx = pts.length - 1;
+                    let bestDist = Infinity;
+                    for (let i = 0; i < pts.length; i++) {
+                        const p1 = pts[i];
+                        const p2 = pts[(i + 1) % pts.length];
+                        const dx = p2.x - p1.x, dy = p2.y - p1.y;
+                        const lenSq = dx * dx + dy * dy || 1;
+                        const t = Math.max(0, Math.min(1, ((wx - p1.x) * dx + (wy - p1.y) * dy) / lenSq));
+                        const px = p1.x + t * dx, py = p1.y + t * dy;
+                        const d = Math.hypot(wx - px, wy - py);
+                        if (d < bestDist) { bestDist = d; bestEdgeIdx = i; }
+                    }
+                    const insertIdx = bestEdgeIdx + 1;
+                    if (manualSubMode === 'xy') {
+                        coords.splice(insertIdx, 0, { label: '', x: wx, y: wy });
+                        coords.forEach((c, i) => c.label = String.fromCharCode(65 + (i % 26)));
+                        renderCoords();
+                    } else {
+                        const pPrev = pts[bestEdgeIdx] || { x: 0, y: 0 };
+                        const pNext = pts[(bestEdgeIdx + 1) % pts.length] || { x: wx, y: wy };
+                        const lenPrevToNew = +Math.max(0.5, Math.hypot(wx - pPrev.x, wy - pPrev.y)).toFixed(2);
+                        const lenNewToNext = +Math.max(0.5, Math.hypot(pNext.x - wx, pNext.y - wy)).toFixed(2);
+                        if (tieNodes[bestEdgeIdx]) tieNodes[bestEdgeIdx].length = lenPrevToNew;
+                        tieNodes.splice(insertIdx, 0, { label: '', length: lenNewToNext });
+                        if (manualSeedPts && manualSeedPts.length === pts.length) {
+                            manualSeedPts.splice(insertIdx, 0, { x: wx, y: wy });
+                        }
+                        relabelNodes();
+                        renderTieLines();
+                        renderConstraints();
+                    }
+                    recalculateManual();
+                    showToast('Titik baru disisipkan & diurutkan ulang!');
+                };
+
                 const startSketchDrag = (e) => {
                     if (e.touches && e.touches.length === 2) {
                         const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
@@ -3688,19 +3740,36 @@
                     }
                     if (isSketchLocked || !sketchTransform || !sketchTransform.pts) return;
                     const pos = getCanvasPointerPos(sketchCanvas, e);
-                    // Cek klik angka meter untuk inline edit (pilih hitbox terdekat, prioritas label paling atas)
+                    // Deteksi double-tap khusus layar sentuh HP
+                    if (e.touches && e.touches.length === 1) {
+                        const now = Date.now();
+                        const dt = now - lastSketchTap.time;
+                        const dd = Math.hypot(pos.x - lastSketchTap.x, pos.y - lastSketchTap.y);
+                        if (dt > 0 && dt < 320 && dd < 28) {
+                            lastSketchTap = { time: 0, x: 0, y: 0 };
+                            if (e.cancelable) e.preventDefault();
+                            insertManualPointAt(pos);
+                            return;
+                        }
+                        lastSketchTap = { time: now, x: pos.x, y: pos.y };
+                    }
+                    // Cek klik/tap angka meter untuk inline edit (aktif di desktop & HP dengan toleransi jari)
                     let hitLabel = null;
                     let bestLabelDist = Infinity;
+                    const touchPad = e.touches ? 8 : 0;
                     for (let i = sketchLabelHitboxes.length - 1; i >= 0; i--) {
                         const h = sketchLabelHitboxes[i];
                         const d = Math.hypot(pos.x - h.cx, pos.y - h.cy);
-                        if (d <= h.r && d < bestLabelDist) {
+                        if (d <= (h.r + touchPad) && d < bestLabelDist) {
                             bestLabelDist = d;
                             hitLabel = h;
                         }
                     }
-                    if (hitLabel && !e.touches) {
-                        openInlineLengthEdit(hitLabel.meta, e.clientX, e.clientY);
+                    if (hitLabel) {
+                        const clientX = (e.touches && e.touches.length > 0) ? e.touches[0].clientX : e.clientX;
+                        const clientY = (e.touches && e.touches.length > 0) ? e.touches[0].clientY : e.clientY;
+                        if (e.cancelable) e.preventDefault();
+                        openInlineLengthEdit(hitLabel.meta, clientX, clientY);
                         return;
                     }
                     let found = -1;
@@ -3810,49 +3879,40 @@
                 sketchCanvas.addEventListener('dblclick', (e) => {
                     if (isSketchLocked || !sketchTransform) return;
                     const pos = getCanvasPointerPos(sketchCanvas, e);
-                    const wx = +sketchTransform.fromX(pos.x).toFixed(2);
-                    const wy = +sketchTransform.fromY(pos.y).toFixed(2);
-                    const pts = sketchTransform.pts || [];
-                    // Cari sisi terdekat agar titik baru disisipkan berurutan (bukan selalu di akhir)
-                    let bestEdgeIdx = pts.length - 1;
-                    let bestDist = Infinity;
-                    for (let i = 0; i < pts.length; i++) {
-                        const p1 = pts[i];
-                        const p2 = pts[(i + 1) % pts.length];
-                        const dx = p2.x - p1.x, dy = p2.y - p1.y;
-                        const lenSq = dx * dx + dy * dy || 1;
-                        const t = Math.max(0, Math.min(1, ((wx - p1.x) * dx + (wy - p1.y) * dy) / lenSq));
-                        const px = p1.x + t * dx, py = p1.y + t * dy;
-                        const d = Math.hypot(wx - px, wy - py);
-                        if (d < bestDist) { bestDist = d; bestEdgeIdx = i; }
-                    }
-                    const insertIdx = bestEdgeIdx + 1;
-                    if (manualSubMode === 'xy') {
-                        coords.splice(insertIdx, 0, { label: '', x: wx, y: wy });
-                        coords.forEach((c, i) => c.label = String.fromCharCode(65 + (i % 26)));
-                        renderCoords();
-                    } else {
-                        const pPrev = pts[bestEdgeIdx] || { x: 0, y: 0 };
-                        const pNext = pts[(bestEdgeIdx + 1) % pts.length] || { x: wx, y: wy };
-                        const lenPrevToNew = +Math.max(0.5, Math.hypot(wx - pPrev.x, wy - pPrev.y)).toFixed(2);
-                        const lenNewToNext = +Math.max(0.5, Math.hypot(pNext.x - wx, pNext.y - wy)).toFixed(2);
-                        if (tieNodes[bestEdgeIdx]) tieNodes[bestEdgeIdx].length = lenPrevToNew;
-                        tieNodes.splice(insertIdx, 0, { label: '', length: lenNewToNext });
-                        if (manualSeedPts && manualSeedPts.length === pts.length) {
-                            manualSeedPts.splice(insertIdx, 0, { x: wx, y: wy });
-                        }
-                        relabelNodes();
-                        renderTieLines();
-                        renderConstraints();
-                    }
-                    recalculateManual();
-                    showToast('Titik baru disisipkan & diurutkan ulang!');
+                    insertManualPointAt(pos);
                 });
             }
 
             // 2. Drag & Drop Titik Baru di Kanvas Pecah Bidang (splitCanvas) - Terkunci pada Garis Sisi / Garis Potong + Klik Garis
             const splitCanvas = document.getElementById('splitCanvas');
             if (splitCanvas) {
+                let lastSplitTap = { time: 0, x: 0, y: 0 };
+
+                const addFreeSplitPointAt = (pos) => {
+                    if (isSplitLocked || !splitTransform || !splitTransform.poly) return;
+                    const wx = splitTransform.fromX(pos.x);
+                    const wy = splitTransform.fromY(pos.y);
+                    const poly = splitTransform.poly;
+                    if (!pointInPolygon({ x: wx, y: wy }, poly)) {
+                        showToast('Ketuk ganda di dalam area bidang untuk menambah titik bebas.');
+                        return;
+                    }
+                    const id = Date.now() + Math.random();
+                    const label = `P${splitCustomPoints.length + 1}`;
+                    splitCustomPoints.push({
+                        id,
+                        label,
+                        isFree: true,
+                        x: wx,
+                        y: wy,
+                        edgeIdx: -1,
+                        onLineId: null,
+                        dist: 0
+                    });
+                    showToast(`Titik bebas ${label} ditambahkan di dalam bidang!`);
+                    refreshSplitUI();
+                };
+
                 const findNearestLineSnap = (pos, poly) => {
                     let best = null;
                     let bestScreenDist = 14;
@@ -3916,6 +3976,19 @@
                     }
                     if (!splitTransform || !splitTransform.poly) return;
                     const pos = getCanvasPointerPos(splitCanvas, e);
+                    // Deteksi double-tap khusus layar sentuh HP di area kosong dalam bidang
+                    if (!isSplitLocked && e.touches && e.touches.length === 1) {
+                        const now = Date.now();
+                        const dt = now - lastSplitTap.time;
+                        const dd = Math.hypot(pos.x - lastSplitTap.x, pos.y - lastSplitTap.y);
+                        if (dt > 0 && dt < 320 && dd < 28) {
+                            lastSplitTap = { time: 0, x: 0, y: 0 };
+                            if (e.cancelable) e.preventDefault();
+                            addFreeSplitPointAt(pos);
+                            return;
+                        }
+                        lastSplitTap = { time: now, x: pos.x, y: pos.y };
+                    }
                     // 1. Cek tarik bebas nama bidang (aktif termasuk saat layar penuh)
                     for (let i = splitFieldLabelHitboxes.length - 1; i >= 0; i--) {
                         const h = splitFieldLabelHitboxes[i];
@@ -4113,29 +4186,61 @@
                 splitCanvas.addEventListener('dblclick', (e) => {
                     if (isSplitLocked || !splitTransform || !splitTransform.poly) return;
                     const pos = getCanvasPointerPos(splitCanvas, e);
-                    const wx = splitTransform.fromX(pos.x);
-                    const wy = splitTransform.fromY(pos.y);
-                    const poly = splitTransform.poly;
-                    if (!pointInPolygon({ x: wx, y: wy }, poly)) {
-                        showToast('Double-click di dalam area bidang untuk menambah titik bebas.');
-                        return;
-                    }
-                    const id = Date.now() + Math.random();
-                    const label = `P${splitCustomPoints.length + 1}`;
-                    splitCustomPoints.push({
-                        id,
-                        label,
-                        isFree: true,
-                        x: wx,
-                        y: wy,
-                        edgeIdx: -1,
-                        onLineId: null,
-                        dist: 0
-                    });
-                    showToast(`Titik bebas ${label} ditambahkan di dalam bidang!`);
-                    refreshSplitUI();
+                    addFreeSplitPointAt(pos);
                 });
             }
+        }
+
+        // =========================================================================
+        // DUKUNGAN PWA (INSTALLABLE DI HP ANDROID / CHROME)
+        // =========================================================================
+        let deferredInstallPrompt = null;
+
+        function initPWAManifest() {
+            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#047857"/><path d="M40 136L72 56l48 24 32-24v80l-32 16-48-24-32 16z" fill="none" stroke="#ffffff" stroke-width="10" stroke-linejoin="round"/></svg>`;
+            const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+            const manifest = {
+                name: 'GeoUkur Pro - Ukur Tanah Presisi',
+                short_name: 'GeoUkur Pro',
+                start_url: '.',
+                display: 'standalone',
+                background_color: '#f8fafc',
+                theme_color: '#047857',
+                icons: [
+                    { src: iconUrl, sizes: '192x192', type: 'image/svg+xml' },
+                    { src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }
+                ]
+            };
+            const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = URL.createObjectURL(blob);
+            document.head.appendChild(link);
+
+            const appleIcon = document.createElement('link');
+            appleIcon.rel = 'apple-touch-icon';
+            appleIcon.href = iconUrl;
+            document.head.appendChild(appleIcon);
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const btn = document.getElementById('btn-install-pwa');
+            if (btn) btn.classList.remove('hidden');
+        });
+
+        function installPWA() {
+            if (!deferredInstallPrompt) {
+                showToast('Gunakan menu browser "Tambahkan ke Layar Utama".');
+                return;
+            }
+            deferredInstallPrompt.prompt();
+            deferredInstallPrompt.userChoice.then(() => {
+                deferredInstallPrompt = null;
+                const btn = document.getElementById('btn-install-pwa');
+                if (btn) btn.classList.add('hidden');
+            });
         }
 
         // === INISIALISASI ===
@@ -4162,6 +4267,7 @@
         });
 
         window.onload = function() {
+            initPWAManifest();
             initIndexedDB();
             renderTieLines();
             renderConstraints();
